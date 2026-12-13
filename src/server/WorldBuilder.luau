@@ -6,6 +6,7 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Archipelago = require(script.Parent.Archipelago)
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Palette"))
 
@@ -506,9 +507,9 @@ local function buildHeadland(parent: Instance, surface: number): SpawnLocation
 		"E   climb in  /  shrine",
 		"Hold   pull the sling",
 		"Release   launch",
-		"W S   pitch    A D   bank",
-		"Space   wing flap",
-		"Drag the right side",
+		"W S pitch    A D weave",
+		"Q E dodge    Space flap",
+		"Glowing vents throw sky-bolts",
 		"",
 		"Dive to cool the wax.",
 	}, "\n")
@@ -948,139 +949,7 @@ local function buildCourse(parent: Instance, originX: number, sea: number)
 		distance += Config.World.MarkerSpacing
 	end
 
-	local islands = {
-		{ 240, 120, 36, 6 },
-		{ 520, -160, 48, 7 },
-		{ 980, 80, 40, 5 },
-		{ 1460, -100, 64, 9 },
-		{ 2100, 170, 46, 6 },
-		{ 2860, -40, 82, 8 },
-		{ 3700, 130, 52, 6 },
-		{ 4700, -150, 72, 10 },
-		{ 5900, 50, 50, 6 },
-		{ 7300, -90, 92, 9 },
-		{ 8800, 100, 58, 7 },
-	}
-	for index, spot in islands do
-		local x, z, radius, lift = spot[1], spot[2], spot[3], spot[4]
-		local rockHeight = 10 + lift
-		local rockCenterY = sea - 2
-		local rockTop = rockCenterY + rockHeight * 0.5
-		part({
-			name = "IsleRock_" .. tostring(index),
-			size = Vector3.new(radius, rockHeight, radius * 0.78),
-			position = Vector3.new(originX + x, rockCenterY, z),
-			color = Palette.stone,
-			material = Enum.Material.Limestone,
-			parent = folder,
-		})
-		part({
-			name = "IsleSand_" .. tostring(index),
-			size = Vector3.new(radius * 0.72, 1.6, radius * 0.55),
-			position = Vector3.new(originX + x, rockTop + 0.8, z),
-			color = Palette.sand,
-			material = Enum.Material.Sand,
-			parent = folder,
-		})
-		if index % 2 == 0 then
-			local ruinHeight = 6 + (index % 3) * 2
-			local ruin = decor({
-				name = "Ruin",
-				size = Vector3.new(ruinHeight, 1.4, 1.4),
-				color = Palette.marble,
-				material = Enum.Material.Limestone,
-				shape = Enum.PartType.Cylinder,
-				parent = folder,
-			})
-			ruin.CFrame = CFrame.new(originX + x, rockTop + ruinHeight * 0.5 + 1, z)
-				* CFrame.Angles(0, 0, math.rad(90))
-		else
-			decor({
-				name = "IsleGrass",
-				size = Vector3.new(radius * 0.4, 1.2, radius * 0.32),
-				position = Vector3.new(originX + x, rockTop + 2.2, z),
-				color = Palette.leaf,
-				material = Enum.Material.Grass,
-				parent = folder,
-			})
-		end
-	end
-
-	for index = 1, 8 do
-		local x = originX + 480 + index * 1100
-		local side = if index % 2 == 0 then 1 else -1
-		local height = 110 + (index % 3) * 36
-		part({
-			name = "Horizon",
-			size = Vector3.new(160 + index * 16, height, 120),
-			position = Vector3.new(x, sea + height * 0.22, side * (Config.World.OceanHalfWidth - 120)),
-			color = Palette.stoneDark,
-			material = Enum.Material.Limestone,
-			canCollide = false,
-			parent = folder,
-		})
-	end
-
-	-- Scenic stacks and a light cloud deck. None of these collide or count as ground.
-	local stacks = {
-		{ 360, 220, 28 },
-		{ 1400, -240, 34 },
-		{ 2500, 260, 24 },
-		{ 4100, -220, 40 },
-		{ 6400, 240, 30 },
-		{ 8600, -260, 36 },
-	}
-	for index, spot in stacks do
-		decor({
-			name = "SeaStack",
-			size = Vector3.new(spot[3], 46 + (index % 3) * 10, spot[3] * 0.8),
-			position = Vector3.new(originX + spot[1], sea + 16, spot[2]),
-			color = Palette.stone,
-			material = Enum.Material.Limestone,
-			parent = folder,
-		})
-	end
-
-	local clouds = {
-		{ 180, 90, 40 },
-		{ 700, 70, -80 },
-		{ 1300, 130, 60 },
-		{ 2200, 86, -30 },
-		{ 3000, 150, 90 },
-		{ 3900, 78, -70 },
-		{ 4800, 120, 20 },
-		{ 5600, 96, -100 },
-		{ 6700, 140, 50 },
-		{ 7800, 84, -40 },
-		{ 9000, 110, 80 },
-		{ 2400, 190, -120 },
-		{ 4200, 200, 140 },
-		{ 6100, 176, -90 },
-	}
-	for index, spot in clouds do
-		local center = Vector3.new(originX + spot[1], sea + spot[2], spot[3])
-		local scale = 18 + (index % 4) * 6
-		decor({
-			name = "Cloud",
-			size = Vector3.new(scale * 1.8, scale * 0.45, scale),
-			position = center,
-			color = if spot[2] > 160 then Color3.fromRGB(255, 220, 190) else Palette.foam,
-			material = Enum.Material.SmoothPlastic,
-			transparency = 0.28,
-			shape = Enum.PartType.Ball,
-			parent = folder,
-		})
-		decor({
-			name = "Cloud",
-			size = Vector3.new(scale, scale * 0.4, scale * 0.7),
-			position = center + Vector3.new(scale * 0.45, 1.2, 2),
-			color = Palette.cream,
-			material = Enum.Material.SmoothPlastic,
-			transparency = 0.35,
-			shape = Enum.PartType.Ball,
-			parent = folder,
-		})
-	end
+	Archipelago.build(folder, originX, sea)
 end
 
 local function buildSun(parent: Instance, originX: number, sea: number)

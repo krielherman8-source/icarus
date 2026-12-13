@@ -15,6 +15,8 @@ Config.Names = {
 	Debris = "Debris",
 	BestBoard = "BestBoard",
 	ControlsBoard = "ControlsBoard",
+	Hazards = "Hazards",
+	Launcher = "SkyLauncher",
 }
 
 Config.Economy = {
@@ -73,6 +75,12 @@ Config.Flight = {
 	BankResponse = 8,
 	-- Extra yaw while banked, so a carve tightens instead of only sliding.
 	BankTurnBonus = 0.24,
+	-- Immediate sideways slide while A/D is held, on top of the turn and bank.
+	StrafeSpeed = 48,
+	-- Q/E (or the touch dodge buttons) shove you sideways. Decays quickly.
+	DodgeSpeed = 96,
+	DodgeCooldown = 0.62,
+	DodgeDecay = 3.6,
 	-- Wingbeat. Vertical only, so it cannot inflate forward distance.
 	-- Cooldown and strength scale with Lift / Glide in UpgradeMath.flapTuning.
 	FlapCooldown = 1.05,
@@ -83,6 +91,49 @@ Config.Flight = {
 	FlapPitchPerLevel = 0.12,
 	FlapSpeedCost = 11,
 	FlapSpeedCostRelief = 0.018,
+}
+
+-- Sky-bolts from the islands. They shove the glide; they do not end the run.
+-- Early distances are slower and easier to read. Farther vents hit harder.
+Config.Hazards = {
+	HitRadius = 8.5,
+	InvulnSeconds = 1.45,
+	KnockUp = 16,
+	KnockSide = 28,
+	KnockBack = 14,
+	Shake = 1.7,
+	MaxAlive = 12,
+	-- Arm while the vent is still in front (ArmAhead) and for a short stretch after you pass it.
+	ArmAhead = 520,
+	ArmBehind = 180,
+	BoltLifetime = 4.2,
+	BoltCeiling = 230,
+	Zones = {
+		{
+			maxDistance = 1500,
+			interval = 5.6,
+			telegraph = 1.2,
+			speed = 60,
+			speedLoss = 18,
+			heat = 4,
+		},
+		{
+			maxDistance = 4500,
+			interval = 3.6,
+			telegraph = 0.92,
+			speed = 82,
+			speedLoss = 28,
+			heat = 7,
+		},
+		{
+			maxDistance = 10000,
+			interval = 2.55,
+			telegraph = 0.7,
+			speed = 102,
+			speedLoss = 36,
+			heat = 11,
+		},
+	},
 }
 
 Config.Heat = {

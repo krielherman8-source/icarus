@@ -31,9 +31,10 @@ local touchCluster: Frame
 local pitchHold = 0
 local yawHold = 0
 local flapCallback: (() -> ())? = nil
+local dodgeCallback: ((number) -> ())? = nil
 
 local GROUND_HINT = "Cross the arch to the slingshot  ·  Hold to pull  ·  Release to fly"
-local FLIGHT_HINT = "W/S pitch   A/D bank   Space flap   Drag the right side to steer"
+local FLIGHT_HINT = "W/S pitch   A/D weave   Q/E dodge   Space flap"
 
 local function pill(parent: Instance, position: UDim2, size: UDim2, anchor: Vector2): Frame
 	local frame = Instance.new("Frame")
@@ -118,6 +119,10 @@ end
 
 function HUD.onFlap(callback: () -> ())
 	flapCallback = callback
+end
+
+function HUD.onDodge(callback: (number) -> ())
+	dodgeCallback = callback
 end
 
 function HUD.setFlap(visible: boolean, ratio: number)
@@ -367,6 +372,28 @@ function HUD.start()
 	holdPad(touchCluster, "D", UDim2.fromOffset(140, 84), function(down)
 		yawHold += if down then 1 else -1
 	end)
+	local function dodgePad(text: string, position: UDim2, dir: number)
+		local button = Instance.new("TextButton")
+		button.Name = "Dodge" .. text
+		button.AnchorPoint = Vector2.new(0.5, 0.5)
+		button.Position = position
+		button.Size = UDim2.fromOffset(64, 36)
+		button.BackgroundColor3 = palette.gold
+		button.Font = Enum.Font.GothamBold
+		button.TextSize = 14
+		button.TextColor3 = palette.ink
+		button.Text = text
+		button.Parent = touchCluster
+		GuiUtil.corner(button, 10)
+		button.MouseButton1Click:Connect(function()
+			if dodgeCallback then
+				dodgeCallback(dir)
+			end
+		end)
+	end
+	dodgePad("◀", UDim2.fromOffset(42, 196), -1)
+	dodgePad("▶", UDim2.fromOffset(126, 196), 1)
+	touchCluster.Size = UDim2.fromOffset(168, 220)
 
 	ClientData.onChanged(function(snapshot)
 		coinsLabel.Text = GuiUtil.formatInt(snapshot.coins) .. " coins"
@@ -429,7 +456,7 @@ function HUD.setFlightVisible(visible: boolean)
 		hintLabel.Text = if snapshot.ready then GROUND_HINT else "Warming the wax..."
 	else
 		hintLabel.Text = if UserInputService.TouchEnabled
-			then "Flap, steer, and drag the right side"
+			then "Weave, dodge, flap, and drag the right side"
 			else FLIGHT_HINT
 	end
 end

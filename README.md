@@ -56,8 +56,11 @@ In Studio, turn on **Game Settings → Security → Enable Studio Access to API 
 | Launch | Release | Release RT | Release |
 | Leave the slingshot | X | B | Leave |
 | Pitch | W / S, arrow keys, or mouse | Right stick | Drag the right side, or the W / S buttons |
-| Bank and turn | A / D or mouse | Right stick | Drag the right side, or the A / D buttons |
+| Weave and turn | A / D or mouse | Right stick | Drag the right side, or the A / D buttons |
+| Dodge | Q / E | LB / RB | Tap the arrow buttons |
 | Wing flap | Space | A or LT | Tap FLAP |
+
+A/D still banks and turns, and it also slides you sideways right away so you can weave past a sky-bolt. Q/E is a harder sideways shove on a short cooldown. Bolts climb out of the glowing vents. A hit costs speed and heat. It does not end the flight. Diving into the sea or onto an island still does.
 | Upgrades | E at the wingwright | X | Tap the prompt |
 | Close the shop | X on the card, or E again | — | Tap the dimmed background |
 | Return after a flight | Click the button, or Enter | A | Tap the button |

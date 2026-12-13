@@ -14,6 +14,7 @@ local EVENT_NAMES = {
 	"StatePush",
 	"ExitCatapult",
 	"Melted",
+	"HazardClear",
 }
 
 local FUNCTION_NAMES = { "Purchase", "GetState" }

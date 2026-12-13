@@ -154,6 +154,38 @@ function FlightVFX.splash(position: Vector3)
 	Debris:AddItem(host, 2)
 end
 
+function FlightVFX.hazardBurst(position: Vector3, color: Color3)
+	local host = Instance.new("Part")
+	host.Name = "SkyBoltHit"
+	host.Anchored = true
+	host.CanCollide = false
+	host.CanQuery = false
+	host.CanTouch = false
+	host.Transparency = 1
+	host.Size = Vector3.new(1, 1, 1)
+	host.Position = position
+	host.Parent = workspace
+	burstEmitter(
+		host,
+		color,
+		"rbxasset://textures/particles/sparkles_main.dds",
+		22,
+		NumberRange.new(8, 18),
+		Vector3.new(0, 4, 0),
+		1.3
+	)
+	burstEmitter(
+		host,
+		Palette.cream,
+		"rbxasset://textures/particles/smoke_main.dds",
+		10,
+		NumberRange.new(2, 6),
+		Vector3.new(0, 2, 0),
+		2.2
+	)
+	Debris:AddItem(host, 1.4)
+end
+
 function FlightVFX.celebrate(distance: number)
 	local world = workspace:FindFirstChild(Config.Names.WorldFolder)
 	local course = world and world:FindFirstChild("Course")

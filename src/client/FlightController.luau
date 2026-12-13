@@ -41,6 +41,14 @@ type Session = {
 	pitchInput: number,
 	yawInput: number,
 	launchKick: number,
+	dodgeVel: number,
+	dodgeRoll: number,
+	nextDodge: number,
+	knock: Vector3,
+	shake: number,
+	invulnUntil: number,
+	hitFlashUntil: number,
+	strafeVisual: number,
 }
 
 local session: Session? = nil
@@ -50,6 +58,8 @@ local camPos: Vector3? = nil
 local camFocus: Vector3? = nil
 local camRoll = 0
 local flapClick = false
+local dodgeQueued = 0
+local struck: { [string]: boolean } = {}
 
 local keysDown: { [Enum.KeyCode]: boolean } = {}
 local pointerPitch = 0
@@ -90,6 +100,10 @@ local function consumePointer(): (number, number)
 	pointerPitch = 0
 	pointerYaw = 0
 	return pitchStep, yawStep
+end
+
+local function flatRight(yaw: number): Vector3
+	return Vector3.new(-math.sin(yaw), 0, math.cos(yaw))
 end
 
 local function flapHeld(): boolean
@@ -140,8 +154,16 @@ local function bindCamera()
 		local height = 5.4 + climb * 1.6 - dive * 0.8 + active.flapVy * 0.04
 		local backDist = 17 + speedAlpha * 9 + active.launchKick * 4
 		local ahead = 12 + speedAlpha * 12
+		local right = flatRight(active.yaw)
 		local desiredFocus = root.Position + look * ahead + Vector3.new(0, 1.1 + climb, 0)
-		local desiredPos = root.Position - look * backDist + Vector3.yAxis * height
+		local desiredPos = root.Position
+			- look * backDist
+			+ Vector3.yAxis * height
+			+ right * active.strafeVisual * 5
+		if active.shake > 0.05 then
+			local t = os.clock()
+			desiredPos += Vector3.new(math.noise(t * 23), math.noise(t * 23 + 4), math.noise(t * 23 + 9)) * active.shake
+		end
 		local blend = 1 - math.exp(-dt * 7.5)
 		camPos = if camPos then camPos:Lerp(desiredPos, blend) else desiredPos
 		camFocus = if camFocus then camFocus:Lerp(desiredFocus, blend) else desiredFocus
@@ -220,6 +242,7 @@ local function stop(reason: string?)
 	session = nil
 	unbindCamera()
 	PoseController.clearLocal()
+	table.clear(struck)
 	WingsVisual.setTrails(false)
 	FlightVFX.clearHeat()
 	HUD.setFlightVisible(false)
@@ -278,14 +301,23 @@ local function begin(payload: any)
 		pitchInput = 0,
 		yawInput = 0,
 		launchKick = 1,
+		dodgeVel = 0,
+		dodgeRoll = 0,
+		nextDodge = 0,
+		knock = Vector3.zero,
+		shake = 0,
+		invulnUntil = 0,
+		hitFlashUntil = 0,
+		strafeVisual = 0,
 	}
+	table.clear(struck)
 	pointerPitch = 0
 	pointerYaw = 0
 	flapClick = false
 	HUD.setFlightVisible(true)
 	HUD.setFlap(true, 1)
 	if UserInputService.TouchEnabled then
-		HUD.setHint("Drag the right side to steer  ·  Flap lifts")
+		HUD.setHint("Weave and dodge  ·  Flap lifts  ·  Drag the right side")
 	end
 	bindCamera()
 	WingsVisual.setTrails(true)
@@ -315,6 +347,71 @@ local function tryFlap(active: Session)
 	active.speed = math.max(0, active.speed - active.flapSpeedCost)
 	active.flapVy = math.min(active.flapLift * 1.35, active.flapVy + active.flapLift)
 	active.flapVisual = 1
+end
+
+local function tryDodge(active: Session)
+	local dir = dodgeQueued
+	if keysDown[Enum.KeyCode.Q] or keysDown[Enum.KeyCode.ButtonL1] then
+		dir -= 1
+	end
+	if keysDown[Enum.KeyCode.E] or keysDown[Enum.KeyCode.ButtonR1] then
+		dir += 1
+	end
+	dodgeQueued = 0
+	dir = math.clamp(dir, -1, 1)
+	if dir == 0 or active.melted or os.clock() < active.nextDodge then
+		return
+	end
+	active.nextDodge = os.clock() + Config.Flight.DodgeCooldown
+	active.dodgeVel = dir * Config.Flight.DodgeSpeed
+	active.dodgeRoll = -dir * 0.95
+end
+
+local function considerHazards(active: Session, root: BasePart)
+	if active.melted or os.clock() < active.invulnUntil then
+		return
+	end
+	local world = workspace:FindFirstChild(Config.Names.WorldFolder)
+	local hazards = world and world:FindFirstChild(Config.Names.Hazards)
+	if not hazards then
+		return
+	end
+	for _, bolt in hazards:GetChildren() do
+		if not bolt:IsA("BasePart") or bolt:GetAttribute("Live") ~= true or struck[bolt.Name] then
+			continue
+		end
+		if (bolt.Position - root.Position).Magnitude > Config.Hazards.HitRadius then
+			continue
+		end
+		struck[bolt.Name] = true
+		local loss = bolt:GetAttribute("SpeedLoss")
+		local heat = bolt:GetAttribute("Heat")
+		active.speed = math.max(12, active.speed - (if typeof(loss) == "number" then loss else 18))
+		if typeof(heat) == "number" then
+			active.heat = math.min(active.heatParams.maxHeat, active.heat + heat)
+		end
+		local side = if root.Position.Z >= bolt.Position.Z then 1 else -1
+		local look = FlightModel.lookVector(active.pitch, active.yaw)
+		active.knock = -look * Config.Hazards.KnockBack
+			+ flatRight(active.yaw) * side * Config.Hazards.KnockSide
+			+ Vector3.yAxis * Config.Hazards.KnockUp
+		active.shake = Config.Hazards.Shake
+		active.dodgeRoll = side * 0.75
+		active.invulnUntil = os.clock() + Config.Hazards.InvulnSeconds
+		active.hitFlashUntil = os.clock() + 0.8
+		bolt.Transparency = 1
+		local ribbon = bolt:FindFirstChildOfClass("Trail")
+		if ribbon then
+			ribbon.Enabled = false
+		end
+		FlightVFX.hazardBurst(bolt.Position, bolt.Color)
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local remote = remotes and remotes:FindFirstChild("HazardClear")
+		if remote and remote:IsA("RemoteEvent") then
+			remote:FireServer(bolt.Name)
+		end
+		break
+	end
 end
 
 local function step(dt: number)
@@ -347,14 +444,15 @@ local function step(dt: number)
 		active.yaw += yawAxis * Config.Flight.YawRate * dt + pointerY
 		local pointerBank = math.clamp(pointerY / math.rad(10), -1, 1)
 		local targetRoll = math.clamp(
-			-(yawAxis * 0.82 + pointerBank * 0.4) * Config.Flight.BankMax,
-			-Config.Flight.BankMax,
-			Config.Flight.BankMax
+			-(yawAxis * 0.82 + pointerBank * 0.4) * Config.Flight.BankMax + active.dodgeRoll,
+			-1.15,
+			1.15
 		)
 		active.roll += (targetRoll - active.roll) * math.min(1, dt * Config.Flight.BankResponse)
-		local bankUnit = active.roll / Config.Flight.BankMax
+		local bankUnit = math.clamp(active.roll / Config.Flight.BankMax, -1, 1)
 		active.yaw += -bankUnit * Config.Flight.YawRate * Config.Flight.BankTurnBonus * dt
 		tryFlap(active)
+		tryDodge(active)
 	else
 		consumePointer()
 		flapClick = false
@@ -367,10 +465,23 @@ local function step(dt: number)
 	active.yawInput = yawAxis
 	active.pitch = math.clamp(active.pitch, Config.Flight.MinPitch, Config.Flight.MaxPitch)
 
+	if lifting then
+		considerHazards(active, root)
+	end
 	local newSpeed, newPitch = FlightModel.step(active.speed, active.pitch, dt, active.params, lifting)
 	active.speed = newSpeed
 	active.pitch = math.clamp(newPitch, Config.Flight.MinPitch, Config.Flight.MaxPitch)
 	local velocity = FlightModel.velocity(active.speed, active.pitch, active.yaw, active.params, lifting)
+	local strafe = if lifting then yawAxis * Config.Flight.StrafeSpeed + active.dodgeVel else 0
+	velocity += flatRight(active.yaw) * strafe + active.knock
+	active.strafeVisual += ((if lifting then yawAxis else 0) - active.strafeVisual) * math.min(1, dt * 8)
+	active.dodgeVel *= math.exp(-dt * Config.Flight.DodgeDecay)
+	active.dodgeRoll *= math.exp(-dt * 3.2)
+	active.knock *= math.exp(-dt * 2.6)
+	if active.knock.Magnitude < 0.4 then
+		active.knock = Vector3.zero
+	end
+	active.shake *= math.exp(-dt * 5.5)
 	if lifting then
 		velocity += Vector3.new(0, active.flapVy, 0)
 		active.flapVy *= math.exp(-dt * 5.5)
@@ -432,6 +543,8 @@ local function step(dt: number)
 	local status = ""
 	if active.melted then
 		status = "WINGS MELTING"
+	elseif os.clock() < active.hitFlashUntil then
+		status = "SKY-BOLT — SPEED CUT"
 	elseif altitude > active.heatParams.startAltitude then
 		status = "THE WAX IS WARMING"
 	end
@@ -466,6 +579,9 @@ end
 function FlightController.start()
 	HUD.onFlap(function()
 		flapClick = true
+	end)
+	HUD.onDodge(function(dir: number)
+		dodgeQueued = dir
 	end)
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")

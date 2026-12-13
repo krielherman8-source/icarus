@@ -229,6 +229,7 @@ local function wingTransform(
 	mode: string,
 	flap: number,
 	pitchInput: number,
+	roll: number,
 	now: number
 ): CFrame
 	if mode == "catapult" then
@@ -238,7 +239,11 @@ local function wingTransform(
 	elseif mode == "fly" then
 		local beat = math.sin(now * 2.5) * (0.05 + flap * 0.22)
 		local lift = pitchInput * 0.16 + flap * 0.62
-		return CFrame.Angles(-0.06 + beat + lift * 0.35, side * beat * 0.2, side * (0.18 - lift * 0.12))
+		return CFrame.Angles(
+			-0.06 + beat + lift * 0.35,
+			side * beat * 0.2,
+			side * (0.18 - lift * 0.12 - roll * 0.2)
+		)
 	end
 	local breathe = math.sin(now * 1.35 + side) * 0.04
 	return CFrame.Angles(0.08 + breathe, 0, side * 0.38)
@@ -258,6 +263,7 @@ local function animateWings(
 	mode: string,
 	flap: number,
 	pitchInput: number,
+	roll: number,
 	now: number,
 	dt: number
 )
@@ -269,7 +275,7 @@ local function animateWings(
 		local side = if typeof(sideAttr) == "number" then sideAttr else 1
 		for _, desc in child:GetDescendants() do
 			if desc:IsA("Motor6D") and desc.Name == "WingHinge" then
-				writeMotor(desc, wingTransform(side, mode, flap, pitchInput, now), 12, dt)
+				writeMotor(desc, wingTransform(side, mode, flap, pitchInput, roll, now), 12, dt)
 			elseif desc:IsA("Motor6D") and string.sub(desc.Name, 1, 7) == "Feather" then
 				local index = tonumber(string.sub(desc.Name, 8)) or 1
 				writeMotor(desc, featherTransform(index, side, mode, flap, now), 12, dt)
@@ -353,7 +359,7 @@ local function stepCharacter(player: Player, dt: number, now: number)
 		return
 	end
 	local state = resolve(player, character)
-	animateWings(character, state.mode, state.flap, state.pitchInput, now, dt)
+	animateWings(character, state.mode, state.flap, state.pitchInput, state.roll, now, dt)
 	local motors = bodyMotors(character)
 	if state.mode == "idle" then
 		if wasPosing[character] then

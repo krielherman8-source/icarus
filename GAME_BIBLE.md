@@ -76,7 +76,7 @@ Three feather panels per side, welded to the torso (R15 or R6). They are visual.
 | 20 | 0.00052 | 0.48 | 1.70 |
 | 30 | 0.00035 (the floor) | 0.38 | 2.05 |
 
-Pitch is the flight path. Positive is nose up, clamped to **+38° / −78°**. Keyboard pitch is **128°/s**, yaw **158°/s**. Banking leans up to **54°** and adds a little extra yaw (`BankTurnBonus` 0.24) so a carve tightens. There is no stall. Nose-up bleeds speed through gravity along the path. Below about **48** studs/s the nose eases toward an **8°** descent and a soft sink fades in (`SettleSpeed`, `SettlePitch`, `SettleMush`); the stick still pitches the whole time. Speed is capped at **520**. Heat and the melt are the hard limits, not airspeed.
+Pitch is the flight path. Positive is nose up, clamped to **+38° / −78°**. Keyboard pitch is **128°/s**, yaw **158°/s**. A/D also slides you sideways at **48** studs/s while you bank. Q/E is a **96** stud/s dodge that decays (`DodgeDecay` 3.6) and then waits **0.62s**. Banking leans up to **54°** and adds a little extra yaw (`BankTurnBonus` 0.24) so a carve tightens. There is no stall. Nose-up bleeds speed through gravity along the path. Below about **48** studs/s the nose eases toward an **8°** descent and a soft sink fades in (`SettleSpeed`, `SettlePitch`, `SettleMush`); the stick still pitches the whole time. Speed is capped at **520**. Heat and the melt are the hard limits, not airspeed.
 
 **Wing flap — [BUILT].** Space, gamepad A / LT, or the on-screen FLAP button. It pitches the nose up a few degrees, adds an upward kick, and spends a little speed. The kick is world-up only, so it cannot increase the forward meters the server pays. Cooldown starts at **1.05s** and lift starts at **24** studs/s; Lift shortens the wait and strengthens the kick, Glide makes the speed cost smaller (`UpgradeMath.flapTuning`). Spamming it is a climb tool, not a second engine.
 
@@ -169,8 +169,9 @@ There is no global ordered leaderboard.
 - Launch headland of limestone strata, a marble runway with a kick at the lip, temple columns, braziers, olive trees, banners, and gold chevrons pointing +X.
 - Slingshot: leather cradle, timber Y-arms, bronze caps, two cords a side. The arms are far enough apart that the feathers clear them, and they do not collide. The cords stretch and brighten while the pouch pulls back.
 - Wingwright shrine on the lobby plaza: marble counter, columns, price board. The best-distance readout is local to each player.
-- Ocean of glass-blue tiles from X **−500** to **12000**, about **3200** studs wide. Sea surface at Y **4**.
-- Sand-capped rock islands scattered downrange (about 240m to 8800m).
+- Ocean of glass-blue tiles from X **−500** to **12000**, about **3200** studs wide. Sea surface at Y **4**. Turquoise reef sheets and foam rings sit in the shallows so the lane is not one flat color.
+- The course is a part archipelago, not voxels. Early water has sandy coves, olives, cypress, white houses, and boats. The middle has stacks, an aqueduct, and a temple. Farther out: spires, gold-capped monoliths, a broken colossus, and basalt with ember cracks. Landable caps are solid and low. Tall ruins, masts, reefs, and foam do not collide or count as ground, so you can fly through them and a dive still ends on sand or sea.
+- Glowing vents along the islands telegraph, then throw a sky-bolt through the lane. A hit cuts speed, shoves you, and adds a little heat. It does not end the run. You cannot be hit again for **1.45s**. Early bolts are slower and rarer; the far basalt vents are faster. A/D weaves sideways immediately, and Q/E (or the touch dodge buttons) is a short lateral burst.
 - Distance buoys every **100m** out to **10000m**, labeled “100 m”, “200 m”, and so on. Every **500m** is a marble gate instead of a buoy. Gates do not collide. Passing one near the center line flashes the lintel.
 - A neon sun about **4200m** downrange and **620** studs up, with a “THE SUN” billboard. It is a view target, not a finish line. The ocean and buoys continue past it.
 - Lighting is late-afternoon (clock **16.35**), with a light atmosphere, a little bloom, and a warm grade. All of that is created at runtime.
