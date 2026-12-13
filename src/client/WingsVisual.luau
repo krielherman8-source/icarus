@@ -1,20 +1,26 @@
 --!strict
--- Recolors the replicated wing panels on this character. The server owns the
--- moment they detach; this just makes the wax look hot before that replicates.
+-- Recolors the local character's wings as the wax heats. The server owns the
+-- moment the panels detach; this paints the approach and pops the melt burst.
 
 local Players = game:GetService("Players")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Palette"))
+
 local WingsVisual = {}
 
-local CREAM = Color3.fromRGB(236, 226, 206)
-local EMBER = Color3.fromRGB(255, 118, 36)
-local ASH = Color3.fromRGB(48, 22, 18)
+local CREAM = Palette.feather
+local EMBER = Palette.ember
+local ASH = Palette.ash
+local HOT = Palette.heat
 
 local function waxColor(alpha: number): Color3
-	if alpha < 0.55 then
-		return CREAM:Lerp(EMBER, alpha / 0.55)
+	if alpha < 0.45 then
+		return CREAM:Lerp(EMBER, alpha / 0.45)
+	elseif alpha < 0.78 then
+		return EMBER:Lerp(HOT, (alpha - 0.45) / 0.33)
 	end
-	return EMBER:Lerp(ASH, (alpha - 0.55) / 0.45)
+	return HOT:Lerp(ASH, (alpha - 0.78) / 0.22)
 end
 
 local function eachWing(callback: (Model) -> ())
@@ -29,27 +35,79 @@ local function eachWing(callback: (Model) -> ())
 	end
 end
 
-function WingsVisual.apply(alpha: number)
-	local color = waxColor(math.clamp(alpha, 0, 1))
-	local dripRate = if alpha < 0.35 then 0 else (alpha - 0.35) * 78
-	eachWing(function(wing)
-		for _, desc in wing:GetDescendants() do
-			if desc:IsA("BasePart") and string.sub(desc.Name, 1, 7) == "Feather" then
+local function paint(wing: Model, alpha: number, bursting: boolean)
+	local color = if bursting then ASH else waxColor(alpha)
+	local dripRate = if bursting then 70 elseif alpha < 0.28 then 0 else (alpha - 0.28) * 64
+	local smokeRate = if bursting then 28 elseif alpha < 0.42 then 0 else (alpha - 0.42) * 22
+	local emberRate = if bursting then 48 elseif alpha < 0.62 then 0 else (alpha - 0.62) * 40
+	local glow = if bursting then 2.4 else alpha * 1.8
+	for _, desc in wing:GetDescendants() do
+		if desc:IsA("BasePart") then
+			local role = desc:GetAttribute("Role")
+			if role == "Feather" or role == "Wax" then
 				desc.Color = color
-			elseif desc:IsA("ParticleEmitter") and desc.Name == "Drip" then
-				desc.Rate = dripRate
+				if bursting then
+					desc.Material = Enum.Material.Slate
+				elseif alpha > 0.72 then
+					desc.Material = Enum.Material.Neon
+				else
+					desc.Material = Enum.Material.SmoothPlastic
+				end
+			elseif role == "Trim" and alpha > 0.4 then
+				desc.Color = Palette.gold:Lerp(HOT, (alpha - 0.4) / 0.6)
+				desc.Material = if alpha > 0.62 then Enum.Material.Neon else Enum.Material.Metal
 			end
+		elseif desc:IsA("ParticleEmitter") then
+			if desc.Name == "Drip" then
+				desc.Rate = dripRate
+				if bursting then
+					desc:Emit(16)
+				end
+			elseif desc.Name == "Smoke" then
+				desc.Rate = smokeRate
+				if bursting then
+					desc:Emit(12)
+				end
+			elseif desc.Name == "Ember" then
+				desc.Rate = emberRate
+				if bursting then
+					desc:Emit(18)
+				end
+			end
+		elseif desc:IsA("PointLight") and desc.Name == "HeatLight" then
+			desc.Brightness = glow
+			desc.Color = Palette.gold:Lerp(HOT, alpha)
+			desc.Enabled = glow > 0.05
+		elseif desc:IsA("Trail") and alpha > 0.55 then
+			desc.Color = ColorSequence.new(EMBER, HOT)
 		end
+	end
+end
+
+function WingsVisual.apply(alpha: number)
+	local clamped = math.clamp(alpha, 0, 1)
+	eachWing(function(wing)
+		paint(wing, clamped, false)
 	end)
 end
 
 function WingsVisual.melt()
+	local character = Players.LocalPlayer.Character
+	if not character then
+		return
+	end
+	for _, child in character:GetChildren() do
+		if child:IsA("Model") and string.sub(child.Name, -4) == "Wing" then
+			paint(child, 1, true)
+		end
+	end
+end
+
+function WingsVisual.setTrails(enabled: boolean)
 	eachWing(function(wing)
 		for _, desc in wing:GetDescendants() do
-			if desc:IsA("BasePart") and string.sub(desc.Name, 1, 7) == "Feather" then
-				desc.Color = ASH
-			elseif desc:IsA("ParticleEmitter") and desc.Name == "Drip" then
-				desc.Rate = 90
+			if desc:IsA("Trail") then
+				desc.Enabled = enabled
 			end
 		end
 	end)

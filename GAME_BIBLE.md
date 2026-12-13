@@ -1,6 +1,6 @@
 # ICARUS — Game Bible
 
-Status of this document: written from the code on `main` at `3ad8e07` (the squash of PR #1). **This build has not been playtested in Studio.** Distances, flight times, and “a first run feels like…” notes below are design targets from `src/shared/Config.luau`, not measured sessions. Every item is tagged **[BUILT]** or **PROPOSAL — needs Granite's approval**.
+Status of this document: mechanics from `main` at `3ad8e07`, then updated for the flight-pose, visuals, lobby, and steering pass. **Distances and “a first run feels like…” notes are still design targets from `src/shared/Config.luau`, not measured sessions.** Every item is tagged **[BUILT]** or **PROPOSAL — needs Granite's approval**.
 
 Units: the flight code treats 1 stud as 1 displayed meter. Altitudes are studs above sea level (`SeaLevel = 4`).
 
@@ -24,7 +24,7 @@ Units: the flight code treats 1 stud as 1 displayed meter. Altitudes are studs a
 
 **[BUILT]** One run, then the shop, then another run.
 
-1. Spawn on the cliff. Feather wings are already welded on.
+1. Spawn in the lobby, just before the arch. Feather wings are already on. The Wingwright shrine and a controls board sit beside the path. Walk through the arch to the slingshot.
 2. Climb into the slingshot (proximity prompt). Hold to pull the pouch back. Release to launch. A tap under 18% charge does not fire.
 3. Glide toward +X, the sun. Pitch trades height for speed. Yaw turns you, but only forward progress is paid.
 4. Heat rises once you cross the altitude band. Drop back down and it cools. Stay up and the wings melt, flight shuts off, and you fall (terminal speed 90).
@@ -49,6 +49,7 @@ One slingshot, one occupant. The server owns the pull and the impulse. The clien
 | Pull | Hold Space or left mouse | Hold RT | Hold “HOLD TO LAUNCH” |
 | Launch | Release | Release RT | Release |
 | Leave without launching | X | B | Leave |
+| Wing flap (in the air) | Space | A or LT | Tap FLAP |
 
 Charge fills from 0 to 1 in **1.15 seconds** (`ChargeSeconds`). The pouch pulls back up to **9 studs**. Minimum charge to fire is **0.18**.
 
@@ -76,7 +77,11 @@ Three feather panels per side, welded to the torso (R15 or R6). They are visual.
 | 20 | 0.00052 | 21 | 0.48 | 1.70 |
 | 30 | 0.00035 (the floor) | 16 | 0.38 | 2.05 |
 
-Pitch is the flight path. Positive is nose up, clamped to **+38° / −78°**. Keyboard pitch is **68°/s**, yaw **78°/s**. Below stall speed the nose is forced down at **50°/s** and an extra **0.5×** flight-gravity penalty is applied. Speed is capped at **520**.
+Pitch is the flight path. Positive is nose up, clamped to **+38° / −78°**. Keyboard pitch is **128°/s**, yaw **158°/s**. Banking leans up to **54°** and adds a little extra yaw (`BankTurnBonus` 0.24) so a carve tightens. Below stall speed the nose is forced down at **50°/s** and an extra **0.5×** flight-gravity penalty is applied. Speed is capped at **520**.
+
+**Wing flap — [BUILT].** Space, gamepad A / LT, or the on-screen FLAP button. It pitches the nose up a few degrees, adds an upward kick, and spends a little speed. The kick is world-up only, so it cannot increase the forward meters the server pays. Cooldown starts at **1.05s** and lift starts at **24** studs/s; Lift shortens the wait and strengthens the kick, Glide makes the speed cost smaller (`UpgradeMath.flapTuning`). Spamming it is a climb tool, not a second engine.
+
+**Body pose — [BUILT].** While airborne the rig is pitched by `GlideBodyPitch` (**−84°**) on top of the flight-path pitch, so the spine lies along the trajectory instead of standing upright on it. A client pose script stops the default Animate tracks and drives R15 and R6 joints: braced crouch on the slingshot, swept arms and trailing legs in the glide, bank into the turn, and a tumble when the wings melt. Landing, return to the lobby, and respawn put the joints and the Animate script back.
 
 Controls while flying:
 
@@ -85,7 +90,7 @@ Controls while flying:
 | Pitch | W / S, arrows, or mouse | Right stick | Drag the right side of the screen |
 | Turn | A / D or mouse | Right stick | Drag |
 
-Mouse pitch scale is **0.0024** rad per pixel, yaw **0.0016**. Touch is **0.0044** and **0.0034**. Pointer input is clamped to **48°** per frame so a wild swipe cannot flip you.
+Mouse pitch scale is **0.0034** rad per pixel, yaw **0.0028**. Touch is **0.0058** and **0.005**. Pointer input is clamped to **48°** per frame so a wild swipe cannot flip you. Touch also has W/S and A/D buttons beside Flap. The chase camera sits behind the flight path (not the prone body), widens with speed and dives, and rolls slightly with the bank.
 
 **Heat Resistance** is the third wing stat. It does not change lift or drag. See the next section.
 
@@ -161,12 +166,13 @@ There is no global ordered leaderboard.
 
 **[BUILT]** One course, generated in code from parts. No uploaded meshes, no terrain voxels, no streaming (`StreamingEnabled` is off).
 
-- Launch cliff of slate and grass, wooden deck, spawn pad, braziers, gold chevrons pointing +X.
-- Slingshot: pouch, two posts, two black bands. The posts are far enough apart that the feathers clear them, and they do not collide.
-- Wingwright counter, red awning, price board.
+- A marble lobby plaza behind the runway (negative X). Spawn stands just before the arch, facing the sun, so a return flight is a short walk. The Wingwright shrine and the controls / best-flight boards sit beside that path.
+- Launch headland of limestone strata, a marble runway with a kick at the lip, temple columns, braziers, olive trees, banners, and gold chevrons pointing +X.
+- Slingshot: leather cradle, timber Y-arms, bronze caps, two cords a side. The arms are far enough apart that the feathers clear them, and they do not collide. The cords stretch and brighten while the pouch pulls back.
+- Wingwright shrine on the lobby plaza: marble counter, columns, price board. The best-distance readout is local to each player.
 - Ocean of glass-blue tiles from X **−500** to **12000**, about **3200** studs wide. Sea surface at Y **4**.
 - Sand-capped rock islands scattered downrange (about 240m to 8800m).
-- Distance buoys every **100m** out to **10000m**, labeled “100 m”, “200 m”, and so on. They do not collide.
+- Distance buoys every **100m** out to **10000m**, labeled “100 m”, “200 m”, and so on. Every **500m** is a marble gate instead of a buoy. Gates do not collide. Passing one near the center line flashes the lintel.
 - A neon sun about **4200m** downrange and **620** studs up, with a “THE SUN” billboard. It is a view target, not a finish line. The ocean and buoys continue past it.
 - Lighting is late-afternoon (clock **16.35**), with a light atmosphere, a little bloom, and a warm grade. All of that is created at runtime.
 
@@ -234,10 +240,10 @@ Because payout is 1 coin per meter, the “Reach level” column is also the tot
 
 A blockout with a palette, not a finished art pass.
 
-- World: slate cliff, grass cap, wood deck and slingshot, gold chevrons and buoy rings, cream posts, ink signs, glass-blue ocean, sand islands, neon sun.
-- Wings: cream feathers, gold shoulder bone. Heat lerps cream → ember → ash. Drips use the built-in sparkle particle. Melted panels drop and are deleted after 8 seconds.
-- UI: dark ink panels, gold strokes, cream type, a vertical heat thermometer, a charge bar, a run-summary card. Gotham / Gotham Bold.
-- Camera while flying sits behind the nose, field of view 76, then returns to the default Roblox camera.
+- World: limestone headland, marble lobby and runway, bronze and timber slingshot, gold chevrons, Mediterranean glass sea, sand islands, sea stacks, cloud decks near the heat band, marble distance gates, neon sun with a corona. Lighting is a bright afternoon (clock **14.7**) with a light atmosphere, low bloom, and a little sun glare so low graphics settings stay readable.
+- Wings: layered feather blades, a spar, and wax beads, hinged with Motor6Ds so they can flap. Lift and Glide together pick a tier from 3 feathers up to 6 with gold trim (`UpgradeMath.wingTier`). Heat lerps cream → ember → ash, then smoke and embers. Wingtip ribbons show while flying. Melted panels and a few shed feathers drop and are deleted after a few seconds.
+- UI: warm ink panels, gold strokes, cream type, a vertical heat thermometer, a charge bar, a flap button, and a run-summary card. Gotham / Gotham Bold. The summary returns you to the lobby.
+- Camera while flying sits behind the flight path, field of view about 66–90 with speed and dive, and rolls with the bank, then returns to the default Roblox camera.
 - Audio: **none.** No sounds are played. No music.
 
 ### Direction to aim at — **PROPOSAL — needs Granite's approval**

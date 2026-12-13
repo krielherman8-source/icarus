@@ -1,17 +1,12 @@
 --!strict
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Palette"))
+
 local GuiUtil = {}
 
-GuiUtil.Palette = {
-	ink = Color3.fromRGB(18, 16, 28),
-	panel = Color3.fromRGB(28, 24, 40),
-	cream = Color3.fromRGB(236, 224, 198),
-	gold = Color3.fromRGB(232, 188, 96),
-	sea = Color3.fromRGB(126, 198, 214),
-	heat = Color3.fromRGB(255, 96, 52),
-	good = Color3.fromRGB(132, 196, 126),
-	dim = Color3.fromRGB(170, 162, 150),
-}
+GuiUtil.Palette = Palette
 
 function GuiUtil.corner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -27,6 +22,14 @@ function GuiUtil.stroke(parent: Instance, color: Color3, thickness: number)
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = parent
 	return stroke
+end
+
+function GuiUtil.gradient(parent: Instance, fromColor: Color3, toColor: Color3, rotation: number)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(fromColor, toColor)
+	gradient.Rotation = rotation
+	gradient.Parent = parent
+	return gradient
 end
 
 function GuiUtil.formatInt(value: number): string

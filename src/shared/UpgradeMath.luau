@@ -28,6 +28,13 @@ export type HeatParams = {
 	riseScale: number,
 }
 
+export type FlapTuning = {
+	cooldown: number,
+	lift: number,
+	pitch: number,
+	speedCost: number,
+}
+
 local function levelOf(levels: UpgradeLevels, id: UpgradeId): number
 	local value = levels[id]
 	if type(value) ~= "number" then
@@ -70,6 +77,36 @@ function UpgradeMath.heatParams(levels: UpgradeLevels): HeatParams
 		startAltitude = Config.Heat.StartAltitude + def.AltitudePerLevel * level,
 		maxHeat = Config.Heat.MaxHeat + def.MaxHeatPerLevel * level,
 		riseScale = 1 / (1 + def.RiseReduction * level),
+	}
+end
+
+-- 0 = plain feathers, 3 = long gilded wings. Lift and Glide both grow the silhouette.
+function UpgradeMath.wingTier(levels: UpgradeLevels): number
+	local sum = levelOf(levels, "Lift") + levelOf(levels, "GlideEfficiency")
+	if sum >= 36 then
+		return 3
+	elseif sum >= 20 then
+		return 2
+	elseif sum >= 8 then
+		return 1
+	end
+	return 0
+end
+
+-- A wingbeat adds climb and spends a little speed. It never adds forward speed,
+-- so coin distance stays the flight path the server already validates.
+function UpgradeMath.flapTuning(levels: UpgradeLevels): FlapTuning
+	local lift = levelOf(levels, "Lift")
+	local glide = levelOf(levels, "GlideEfficiency")
+	local skill = (lift + glide) * 0.5
+	return {
+		cooldown = math.max(0.58, Config.Flight.FlapCooldown - Config.Flight.FlapCooldownPerLevel * skill),
+		lift = Config.Flight.FlapLift + Config.Flight.FlapLiftPerLevel * lift,
+		pitch = math.rad(Config.Flight.FlapPitchDegrees + Config.Flight.FlapPitchPerLevel * lift),
+		speedCost = math.max(
+			3,
+			Config.Flight.FlapSpeedCost * (1 - glide * Config.Flight.FlapSpeedCostRelief)
+		),
 	}
 end
 

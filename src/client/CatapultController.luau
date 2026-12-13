@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local GuiUtil = require(script.Parent.GuiUtil)
 local HUD = require(script.Parent.HUD)
+local PoseController = require(script.Parent.PoseController)
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local CatapultController = {}
@@ -140,6 +141,7 @@ function CatapultController.start()
 			bind()
 		else
 			unbind()
+			PoseController.clearLocal("catapult")
 		end
 	end
 	player:GetAttributeChangedSignal("InCatapult"):Connect(refreshSeat)
@@ -177,6 +179,16 @@ function CatapultController.start()
 			end
 		end
 		HUD.setCharge(true, charge)
+		PoseController.setLocal({
+			mode = "catapult",
+			charge = charge,
+			pitch = 0,
+			roll = 0,
+			pitchInput = 0,
+			yawInput = 0,
+			flap = 0,
+			heat = 0,
+		})
 	end)
 end
 

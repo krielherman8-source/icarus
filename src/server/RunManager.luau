@@ -70,6 +70,7 @@ local function settle(player: Player, reason: string)
 	local rig = CharacterUtil.get(player)
 	if rig then
 		rig.root.Anchored = false
+		WingsService.setTrails(rig.character, false)
 		CharacterUtil.release(rig.humanoid)
 		if reason == "melt" then
 			WingsService.melt(rig.character)
@@ -125,6 +126,7 @@ function RunManager.begin(player: Player, originX: number)
 	player:SetAttribute("InRun", true)
 
 	if rig then
+		WingsService.setTrails(rig.character, true)
 		run.healthGuard = rig.humanoid.HealthChanged:Connect(function(health)
 			-- The fall after a melt should ruin the wings, not the pilot.
 			if runs[player] and health < rig.humanoid.MaxHealth and rig.humanoid.Health > 0 then
@@ -203,6 +205,8 @@ local function stepRun(player: Player, run: Run, dt: number)
 		return
 	end
 
+	-- Coins follow forward X only. Diving, banking, and the wingbeat are vertical
+	-- or lateral, so a freer flight line cannot mint extra meters.
 	local distance = forwardDistance(rig.root, run.originX)
 	local allowed = run.maxDistance + Config.AntiCheat.MaxStepSpeed * dt + Config.AntiCheat.Slack
 	if distance > allowed then

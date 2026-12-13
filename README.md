@@ -55,21 +55,24 @@ In Studio, turn on **Game Settings → Security → Enable Studio Access to API 
 | Pull back | Hold Space or left mouse | Hold RT | Hold the launch button |
 | Launch | Release | Release RT | Release |
 | Leave the slingshot | X | B | Leave |
-| Pitch | W / S, arrow keys, or mouse | Right stick | Drag the right side of the screen |
-| Turn | A / D or mouse | Right stick | Drag |
+| Pitch | W / S, arrow keys, or mouse | Right stick | Drag the right side, or the W / S buttons |
+| Bank and turn | A / D or mouse | Right stick | Drag the right side, or the A / D buttons |
+| Wing flap | Space | A or LT | Tap FLAP |
 | Upgrades | E at the wingwright | X | Tap the prompt |
 | Close the shop | X on the card, or E again | — | Tap the dimmed background |
 | Return after a flight | Click the button, or Enter | A | Tap the button |
+
+You start in the lobby. The shrine is to the side of the path; the arch ahead is the way to the slingshot. After a flight, “Return to the lobby” puts you back at that arch.
 
 A short tap does not launch. Hold until the bar moves, then release. A full pull aims higher as well as faster, which is the quickest way to find the heat.
 
 ## The loop
 
-1. Walk onto the slingshot pouch and climb in. Your wings are already on.
+1. You spawn in the lobby. The Wingwright shrine and the controls board are beside the path. Walk through the arch to the slingshot and climb in. Your wings are already on.
 2. Hold to draw the bands. Release to throw yourself downrange.
 3. Point the nose to trade height and speed. Diving keeps you fast. A shallow nose goes farther. Pulling up climbs, and the heat bar wakes up once you cross the altitude in `Config.Heat`.
 4. Dip back down and the wax cools. Stay up and the feathers darken, drip, and then come off. Flight cuts out and you drop. Terminal speed is capped so the fall does not kill you; the run still pays.
-5. Touch the sea or an island and the server ends the run. Coins and best distance update, and a summary offers a ride back to the cliff.
+5. Touch the sea or an island and the server ends the run. Coins and best distance update, and a summary offers a ride back to the lobby, just before the arch. Space (or the Flap button) spends a little speed for a short climb. It does not add forward distance.
 6. Buy upgrades at the wingwright. Early levels are cheap. The price of each next level is `floor(BaseCost * CostGrowth ^ level)`.
 
 The server stores the wallet and the upgrade levels. It also records how far your character actually moved and ignores a single-frame teleport beyond `Config.AntiCheat.MaxStepSpeed`. The client runs the glide so it feels immediate. Launch speed, drag, lift, and heat limits are sent by the server at the moment you let go, so a purchase applies to the next throw.

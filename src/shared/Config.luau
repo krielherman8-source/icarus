@@ -13,6 +13,8 @@ Config.Names = {
 	Pouch = "Pouch",
 	Spawn = "LaunchSpawn",
 	Debris = "Debris",
+	BestBoard = "BestBoard",
+	ControlsBoard = "ControlsBoard",
 }
 
 Config.Economy = {
@@ -29,6 +31,8 @@ Config.World = {
 	OceanMaxX = 12000,
 	OceanHalfWidth = 1600,
 	LaunchDeckY = 40,
+	-- Marble gates along the course. The 100 m buoys stay; these are the fly-through marks.
+	ArchSpacing = 500,
 }
 
 Config.Flight = {
@@ -48,17 +52,35 @@ Config.Flight = {
 	ClimbMultiplierPerLift = 0.035,
 	MaxPitch = math.rad(38),
 	MinPitch = math.rad(-78),
-	PitchRate = math.rad(68),
-	YawRate = math.rad(78),
+	-- Fast enough that a dive or a pull-up is a decision, not a slow drift.
+	PitchRate = math.rad(128),
+	YawRate = math.rad(158),
 	StallPitchRate = math.rad(50),
 	StallPenalty = 0.5,
 	MaxSpeed = 520,
 	TerminalFallSpeed = 90,
-	MousePitch = 0.0024,
-	MouseYaw = 0.0016,
-	TouchPitch = 0.0044,
-	TouchYaw = 0.0034,
+	MousePitch = 0.0034,
+	MouseYaw = 0.0028,
+	TouchPitch = 0.0058,
+	TouchYaw = 0.005,
 	MaxPointerStep = math.rad(48),
+	-- Added to the flight-path pitch when posing the rig. About -84° lays the
+	-- spine along the trajectory instead of standing upright on it.
+	GlideBodyPitch = math.rad(-84),
+	BankMax = math.rad(54),
+	BankResponse = 8,
+	-- Extra yaw while banked, so a carve tightens instead of only sliding.
+	BankTurnBonus = 0.24,
+	-- Wingbeat. Vertical only, so it cannot inflate forward distance.
+	-- Cooldown and strength scale with Lift / Glide in UpgradeMath.flapTuning.
+	FlapCooldown = 1.05,
+	FlapCooldownPerLevel = 0.012,
+	FlapLift = 24,
+	FlapLiftPerLevel = 0.65,
+	FlapPitchDegrees = 7,
+	FlapPitchPerLevel = 0.12,
+	FlapSpeedCost = 11,
+	FlapSpeedCostRelief = 0.018,
 }
 
 Config.Heat = {
@@ -99,7 +121,7 @@ Config.Upgrades = {
 	Lift = {
 		Id = "Lift",
 		DisplayName = "Lift",
-		Blurb = "Climb harder and sink slower. Easier to reach the sun — and the heat.",
+		Blurb = "Climb harder, sink slower, and a stronger wingbeat. Easier to reach the sun — and the heat.",
 		MaxLevel = 30,
 		BaseCost = 30,
 		CostGrowth = 1.47,

@@ -131,6 +131,72 @@ function ShopUI.close()
 	screen.Enabled = false
 end
 
+local function mountBestBoard(board: BasePart)
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local bestLabels: { TextLabel } = {}
+	local coinLabels: { TextLabel } = {}
+	local function face(normal: Enum.NormalId)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "BestReadout"
+		gui.Adornee = board
+		gui.Face = normal
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 42
+		gui.LightInfluence = 0.15
+		gui.Parent = playerGui
+
+		local root = Instance.new("Frame")
+		root.BackgroundTransparency = 1
+		root.Size = UDim2.fromScale(1, 1)
+		root.Parent = gui
+
+		local title = Instance.new("TextLabel")
+		title.BackgroundTransparency = 1
+		title.Size = UDim2.fromScale(1, 0.28)
+		title.Font = Enum.Font.GothamBold
+		title.Text = "BEST FLIGHT"
+		title.TextColor3 = palette.gold
+		title.TextScaled = true
+		title.Parent = root
+
+		local distance = Instance.new("TextLabel")
+		distance.BackgroundTransparency = 1
+		distance.Position = UDim2.fromScale(0, 0.3)
+		distance.Size = UDim2.fromScale(1, 0.34)
+		distance.Font = Enum.Font.GothamBold
+		distance.Text = "0 m"
+		distance.TextColor3 = palette.cream
+		distance.TextScaled = true
+		distance.Parent = root
+		table.insert(bestLabels, distance)
+
+		local coins = Instance.new("TextLabel")
+		coins.BackgroundTransparency = 1
+		coins.Position = UDim2.fromScale(0, 0.66)
+		coins.Size = UDim2.fromScale(1, 0.26)
+		coins.Font = Enum.Font.Gotham
+		coins.Text = "0 coins"
+		coins.TextColor3 = palette.gold
+		coins.TextScaled = true
+		coins.Parent = root
+		table.insert(coinLabels, coins)
+	end
+
+	face(Enum.NormalId.Front)
+	face(Enum.NormalId.Back)
+
+	ClientData.onChanged(function(snapshot)
+		local distanceText = GuiUtil.formatInt(snapshot.bestDistance) .. " m"
+		local coinText = GuiUtil.formatInt(snapshot.coins) .. " coins"
+		for _, label in bestLabels do
+			label.Text = distanceText
+		end
+		for _, label in coinLabels do
+			label.Text = coinText
+		end
+	end)
+end
+
 function ShopUI.start()
 	local guiParent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	screen = Instance.new("ScreenGui")
@@ -178,6 +244,15 @@ function ShopUI.start()
 	title.Text = "WINGWRIGHT"
 	title.Parent = card
 
+	local rule = Instance.new("Frame")
+	rule.Name = "Rule"
+	rule.BackgroundColor3 = palette.gold
+	rule.BackgroundTransparency = 0.25
+	rule.BorderSizePixel = 0
+	rule.Position = UDim2.fromOffset(20, 68)
+	rule.Size = UDim2.new(1, -40, 0, 2)
+	rule.Parent = card
+
 	local subtitle = Instance.new("TextLabel")
 	subtitle.BackgroundTransparency = 1
 	subtitle.Position = UDim2.fromOffset(20, 44)
@@ -186,7 +261,7 @@ function ShopUI.start()
 	subtitle.TextSize = 14
 	subtitle.TextXAlignment = Enum.TextXAlignment.Left
 	subtitle.TextColor3 = palette.dim
-	subtitle.Text = "Spend what the flight brought back."
+	subtitle.Text = "The shrine keeps what the flight brought back."
 	subtitle.Parent = card
 
 	local closeButton = Instance.new("TextButton")
@@ -336,6 +411,10 @@ function ShopUI.start()
 		if world then
 			world:WaitForChild(Config.Names.ShopBoard, 10)
 			refreshBoard()
+			local bestPart = world:FindFirstChild(Config.Names.BestBoard, true)
+			if bestPart and bestPart:IsA("BasePart") then
+				mountBestBoard(bestPart)
+			end
 		end
 	end)
 end

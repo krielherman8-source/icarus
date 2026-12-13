@@ -133,7 +133,7 @@ function RunSummary.start()
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 18
 	button.TextColor3 = palette.ink
-	button.Text = "Return to the cliff"
+	button.Text = "Return to the lobby"
 	button.Parent = card
 	GuiUtil.corner(button, 10)
 	button.MouseButton1Click:Connect(dismiss)
