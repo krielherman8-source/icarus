@@ -169,7 +169,7 @@ function FlightVFX.hazardBurst(position: Vector3, color: Color3)
 		host,
 		color,
 		"rbxasset://textures/particles/sparkles_main.dds",
-		22,
+		12,
 		NumberRange.new(8, 18),
 		Vector3.new(0, 4, 0),
 		1.3
@@ -178,7 +178,7 @@ function FlightVFX.hazardBurst(position: Vector3, color: Color3)
 		host,
 		Palette.cream,
 		"rbxasset://textures/particles/smoke_main.dds",
-		10,
+		6,
 		NumberRange.new(2, 6),
 		Vector3.new(0, 2, 0),
 		2.2

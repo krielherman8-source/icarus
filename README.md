@@ -76,7 +76,7 @@ A short tap does not launch. Hold until the bar moves, then release. A full pull
 3. Point the nose to trade height and speed. Diving keeps you fast. A shallow nose goes farther. Pulling up climbs, and the heat bar wakes up once you cross the altitude in `Config.Heat`.
 4. Dip back down and the wax cools. Stay up and the feathers darken, drip, and then come off. Flight cuts out and you drop. Terminal speed is capped so the fall does not kill you; the run still pays.
 5. Touch the sea or an island and the server ends the run. Coins and best distance update, and a summary offers a ride back to the lobby, just before the arch. Space (or the Flap button) spends a little speed for a short climb. It does not add forward distance.
-6. Buy upgrades at the wingwright. Early levels are cheap. The price of each next level is `floor(BaseCost * CostGrowth ^ level)`.
+6. At the wingwright, buy the next pair of wings with coins, or nudge Launch Power, Lift, Glide, and Heat one level at a time. Wings are the big jump in speed and distance. The cheap levels still stack on top. A first glide of a couple hundred meters is enough for Bronze-Frame.
 
 The server stores the wallet and the upgrade levels. It also records how far your character actually moved and ignores a single-frame teleport beyond `Config.AntiCheat.MaxStepSpeed`. The client runs the glide so it feels immediate. Launch speed, drag, lift, and heat limits are sent by the server at the moment you let go, so a purchase applies to the next throw.
 

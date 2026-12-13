@@ -9,6 +9,8 @@ local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("P
 
 local WingsVisual = {}
 
+local lastAlpha = -1
+
 local CREAM = Palette.feather
 local EMBER = Palette.ember
 local ASH = Palette.ash
@@ -86,12 +88,17 @@ end
 
 function WingsVisual.apply(alpha: number)
 	local clamped = math.clamp(alpha, 0, 1)
+	if math.abs(clamped - lastAlpha) < 0.02 then
+		return
+	end
+	lastAlpha = clamped
 	eachWing(function(wing)
 		paint(wing, clamped, false)
 	end)
 end
 
 function WingsVisual.melt()
+	lastAlpha = -1
 	local character = Players.LocalPlayer.Character
 	if not character then
 		return

@@ -47,6 +47,9 @@ local function part(options: PartOptions): Part
 	created.CanCollide = collides
 	created.CanQuery = collides
 	created.CanTouch = false
+	if not collides then
+		created.CastShadow = false
+	end
 	created.TopSurface = Enum.SurfaceType.Smooth
 	created.BottomSurface = Enum.SurfaceType.Smooth
 	if options.shape then

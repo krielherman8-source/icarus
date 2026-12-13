@@ -146,6 +146,7 @@ local function launchBurst(origin: Vector3)
 	ring.CanCollide = false
 	ring.CanQuery = false
 	ring.CanTouch = false
+	ring.CastShadow = false
 	ring.Material = Enum.Material.Neon
 	ring.Color = Palette.gold
 	ring.Transparency = 0.25
@@ -161,6 +162,7 @@ local function launchBurst(origin: Vector3)
 	dust.Anchored = true
 	dust.CanCollide = false
 	dust.CanQuery = false
+	dust.CastShadow = false
 	dust.Transparency = 1
 	dust.Size = Vector3.new(1, 1, 1)
 	dust.Position = origin
@@ -203,10 +205,11 @@ local function launch(seat: Seat)
 	player:SetAttribute("CatapultCharge", 0)
 	launchBurst(built.pouch.Position + Vector3.new(0, 1.2, 0))
 
-	local launched = FlightModel.launchState(profile.data.upgrades, charge)
-	local params = UpgradeMath.flightParams(profile.data.upgrades)
-	local heat = UpgradeMath.heatParams(profile.data.upgrades)
-	local flap = UpgradeMath.flapTuning(profile.data.upgrades)
+	local wing = profile.data.equippedWing
+	local launched = FlightModel.launchState(profile.data.upgrades, charge, wing)
+	local params = UpgradeMath.flightParams(profile.data.upgrades, wing)
+	local heat = UpgradeMath.heatParams(profile.data.upgrades, wing)
+	local flap = UpgradeMath.flapTuning(profile.data.upgrades, wing)
 	local rig = CharacterUtil.get(player)
 	if not rig then
 		return
@@ -232,6 +235,7 @@ local function launch(seat: Seat)
 		drag = params.drag,
 		sinkDivisor = params.sinkDivisor,
 		climbMultiplier = params.climbMultiplier,
+		maxSpeed = params.maxSpeed,
 		heatStart = heat.startAltitude,
 		heatMax = heat.maxHeat,
 		heatRiseScale = heat.riseScale,

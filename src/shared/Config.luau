@@ -202,6 +202,78 @@ Config.Upgrades = {
 
 Config.UpgradeOrder = { "LaunchPower", "Lift", "GlideEfficiency", "HeatResistance" }
 
+-- Bought with flight coins, then worn. Each pair is a jump in speed, glide, lift, and heat.
+-- Starter is free. The next pair is meant to fall out of one good glide or two short ones.
+Config.MaxWingTier = 5
+Config.WingTiers = {
+	{
+		Id = 0,
+		Name = "Wax & Reed",
+		Blurb = "The first pair. Enough to leave the cliff.",
+		Cost = 0,
+		SpeedMultiplier = 1,
+		MaxSpeedBonus = 0,
+		DragMultiplier = 1,
+		LiftBonus = 0,
+		HeatBonus = 0,
+	},
+	{
+		Id = 1,
+		Name = "Bronze-Frame",
+		Blurb = "A harder spar. You keep speed and climb farther down the coast.",
+		Cost = 180,
+		SpeedMultiplier = 1.16,
+		MaxSpeedBonus = 60,
+		DragMultiplier = 0.84,
+		LiftBonus = 3,
+		HeatBonus = 3,
+	},
+	{
+		Id = 2,
+		Name = "Aegean Gull",
+		Blurb = "Longer feathers. The glide stretches and the heat waits.",
+		Cost = 720,
+		SpeedMultiplier = 1.34,
+		MaxSpeedBonus = 130,
+		DragMultiplier = 0.7,
+		LiftBonus = 6,
+		HeatBonus = 6,
+	},
+	{
+		Id = 3,
+		Name = "Phoenix Feather",
+		Blurb = "Ember-tipped. Faster cruise, and the wax survives a higher sun.",
+		Cost = 2600,
+		SpeedMultiplier = 1.55,
+		MaxSpeedBonus = 210,
+		DragMultiplier = 0.58,
+		LiftBonus = 10,
+		HeatBonus = 10,
+	},
+	{
+		Id = 4,
+		Name = "Sunforged Gold",
+		Blurb = "A wide gold span. The far basalt is a glide, not a gamble.",
+		Cost = 9000,
+		SpeedMultiplier = 1.8,
+		MaxSpeedBonus = 300,
+		DragMultiplier = 0.46,
+		LiftBonus = 14,
+		HeatBonus = 15,
+	},
+	{
+		Id = 5,
+		Name = "Solar Sovereign",
+		Blurb = "The last wings. Fastest cruise, longest glide, highest heat.",
+		Cost = 28000,
+		SpeedMultiplier = 2.1,
+		MaxSpeedBonus = 400,
+		DragMultiplier = 0.36,
+		LiftBonus = 18,
+		HeatBonus = 20,
+	},
+}
+
 Config.Run = {
 	MaxSeconds = 90,
 	MinAirTime = 1.05,
@@ -210,8 +282,8 @@ Config.Run = {
 }
 
 Config.AntiCheat = {
-	-- Max forward studs/s the server will credit. Generous versus the flight model.
-	MaxStepSpeed = 640,
+	-- Max forward studs/s the server will credit. Above the fastest wing tier's top speed.
+	MaxStepSpeed = 1200,
 	Slack = 40,
 }
 

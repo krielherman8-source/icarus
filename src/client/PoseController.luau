@@ -30,6 +30,17 @@ local shown: { [Motor6D]: CFrame } = {}
 local wasPosing: { [Model]: boolean } = {}
 local animateDisabled: { [Model]: boolean } = {}
 
+type WingMotors = {
+	side: number,
+	hinge: Motor6D?,
+	feathers: { Motor6D },
+}
+
+local bodyCache: { [Model]: MotorMap } = {}
+local wingCache: { [Model]: { WingMotors } } = {}
+local cacheDirty: { [Model]: boolean } = {}
+local hooked: { [Model]: boolean } = {}
+
 local function clamp01(value: number): number
 	return math.clamp(value, 0, 1)
 end
@@ -258,6 +269,66 @@ local function featherTransform(index: number, side: number, mode: string, flap:
 	return CFrame.Angles(wave, 0, side * wave * 0.35)
 end
 
+local function collectWings(character: Model): { WingMotors }
+	local list: { WingMotors } = {}
+	for _, child in character:GetChildren() do
+		if not (child:IsA("Model") and string.sub(child.Name, -4) == "Wing") then
+			continue
+		end
+		local sideAttr = child:GetAttribute("Side")
+		local entry: WingMotors = {
+			side = if typeof(sideAttr) == "number" then sideAttr else 1,
+			hinge = nil,
+			feathers = {},
+		}
+		for _, desc in child:GetDescendants() do
+			if desc:IsA("Motor6D") and desc.Name == "WingHinge" then
+				entry.hinge = desc
+			elseif desc:IsA("Motor6D") and string.sub(desc.Name, 1, 7) == "Feather" then
+				table.insert(entry.feathers, desc)
+			end
+		end
+		table.insert(list, entry)
+	end
+	return list
+end
+
+local function watchCharacter(character: Model)
+	if hooked[character] then
+		return
+	end
+	hooked[character] = true
+	local function dirty()
+		cacheDirty[character] = true
+	end
+	character.ChildAdded:Connect(dirty)
+	character.ChildRemoved:Connect(dirty)
+end
+
+local function motorsFor(character: Model): MotorMap
+	watchCharacter(character)
+	if not cacheDirty[character] then
+		local cached = bodyCache[character]
+		if cached then
+			return cached
+		end
+	end
+	cacheDirty[character] = nil
+	local map = bodyMotors(character)
+	bodyCache[character] = map
+	wingCache[character] = collectWings(character)
+	return map
+end
+
+local function forgetCharacter(character: Model)
+	bodyCache[character] = nil
+	wingCache[character] = nil
+	cacheDirty[character] = nil
+	hooked[character] = nil
+	wasPosing[character] = nil
+	animateDisabled[character] = nil
+end
+
 local function animateWings(
 	character: Model,
 	mode: string,
@@ -267,19 +338,18 @@ local function animateWings(
 	now: number,
 	dt: number
 )
-	for _, child in character:GetChildren() do
-		if not (child:IsA("Model") and string.sub(child.Name, -4) == "Wing") then
-			continue
+	local cached = wingCache[character]
+	if not cached then
+		return
+	end
+	for _, wing in cached do
+		local side = wing.side
+		local hinge = wing.hinge
+		if hinge then
+			writeMotor(hinge, wingTransform(side, mode, flap, pitchInput, roll, now), 12, dt)
 		end
-		local sideAttr = child:GetAttribute("Side")
-		local side = if typeof(sideAttr) == "number" then sideAttr else 1
-		for _, desc in child:GetDescendants() do
-			if desc:IsA("Motor6D") and desc.Name == "WingHinge" then
-				writeMotor(desc, wingTransform(side, mode, flap, pitchInput, roll, now), 12, dt)
-			elseif desc:IsA("Motor6D") and string.sub(desc.Name, 1, 7) == "Feather" then
-				local index = tonumber(string.sub(desc.Name, 8)) or 1
-				writeMotor(desc, featherTransform(index, side, mode, flap, now), 12, dt)
-			end
+		for index, motor in wing.feathers do
+			writeMotor(motor, featherTransform(index, side, mode, flap, now), 12, dt)
 		end
 	end
 end
@@ -359,8 +429,8 @@ local function stepCharacter(player: Player, dt: number, now: number)
 		return
 	end
 	local state = resolve(player, character)
+	local motors = motorsFor(character)
 	animateWings(character, state.mode, state.flap, state.pitchInput, state.roll, now, dt)
-	local motors = bodyMotors(character)
 	if state.mode == "idle" then
 		if wasPosing[character] then
 			clearPose(motors)
@@ -392,12 +462,19 @@ function PoseController.clearLocal(onlyMode: string?)
 end
 
 function PoseController.start()
-	localPlayer.CharacterRemoving:Connect(function(character)
-		wasPosing[character] = nil
-		animateDisabled[character] = nil
-		localState = nil
-		releasedLocal = false
-	end)
+	local function watchPlayer(player: Player)
+		player.CharacterRemoving:Connect(function(character)
+			forgetCharacter(character)
+			if player == localPlayer then
+				localState = nil
+				releasedLocal = false
+			end
+		end)
+	end
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+	Players.PlayerAdded:Connect(watchPlayer)
 
 	RunService:BindToRenderStep("ICARUSPose", Enum.RenderPriority.Last.Value, function(dt)
 		local now = os.clock()

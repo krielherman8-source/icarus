@@ -73,6 +73,81 @@ local TIERS: { [number]: TierSpec } = {
 			{ len = 2.9, width = 0.74, y = 0.32, z = 0.76, roll = 3, pitch = -14 },
 		},
 	},
+	[4] = {
+		span = 8.6,
+		gilded = true,
+		feathers = {
+			{ len = 8.2, width = 1.3, y = 0.18, z = 0.4, roll = 4, pitch = -11 },
+			{ len = 7.2, width = 1.16, y = 0.08, z = 0.12, roll = 8, pitch = -7 },
+			{ len = 6.2, width = 1.02, y = 0, z = -0.16, roll = 12, pitch = -4 },
+			{ len = 5.2, width = 0.9, y = -0.08, z = -0.44, roll = 16, pitch = -1 },
+			{ len = 4.1, width = 0.8, y = -0.12, z = -0.72, roll = 20, pitch = 2 },
+			{ len = 3.1, width = 0.7, y = 0.34, z = 0.78, roll = 2, pitch = -15 },
+		},
+	},
+	[5] = {
+		span = 9.4,
+		gilded = true,
+		feathers = {
+			{ len = 9.1, width = 1.22, y = 0.2, z = 0.46, roll = 3, pitch = -12 },
+			{ len = 8.0, width = 1.1, y = 0.1, z = 0.16, roll = 7, pitch = -8 },
+			{ len = 6.9, width = 0.98, y = 0.02, z = -0.12, roll = 11, pitch = -5 },
+			{ len = 5.8, width = 0.86, y = -0.06, z = -0.4, roll = 15, pitch = -2 },
+			{ len = 4.6, width = 0.76, y = -0.12, z = -0.68, roll = 19, pitch = 1 },
+			{ len = 3.4, width = 0.66, y = 0.36, z = 0.82, roll = 2, pitch = -16 },
+		},
+	},
+}
+
+local LOOK = {
+	[0] = {
+		frame = Palette.wood,
+		trim = Palette.woodDark,
+		feather = Palette.feather,
+		shade = Palette.featherShade,
+		trailA = Palette.cream,
+		trailB = Palette.sand,
+	},
+	[1] = {
+		frame = Palette.bronze,
+		trim = Palette.bronze,
+		feather = Palette.feather,
+		shade = Color3.fromRGB(214, 186, 150),
+		trailA = Palette.cream,
+		trailB = Palette.bronze,
+	},
+	[2] = {
+		frame = Palette.marble,
+		trim = Palette.seaBright,
+		feather = Color3.fromRGB(236, 244, 248),
+		shade = Color3.fromRGB(186, 214, 220),
+		trailA = Palette.sea,
+		trailB = Palette.cream,
+	},
+	[3] = {
+		frame = Palette.ember,
+		trim = Palette.heat,
+		feather = Color3.fromRGB(255, 214, 170),
+		shade = Color3.fromRGB(255, 150, 80),
+		trailA = Palette.ember,
+		trailB = Palette.heat,
+	},
+	[4] = {
+		frame = Palette.gold,
+		trim = Palette.goldBright,
+		feather = Color3.fromRGB(255, 236, 196),
+		shade = Palette.gold,
+		trailA = Palette.goldBright,
+		trailB = Palette.cream,
+	},
+	[5] = {
+		frame = Palette.goldBright,
+		trim = Color3.fromRGB(255, 244, 210),
+		feather = Color3.fromRGB(255, 250, 236),
+		shade = Palette.goldBright,
+		trailA = Color3.fromRGB(255, 244, 210),
+		trailB = Palette.heat,
+	},
 }
 
 local function tierFor(player: Player): number
@@ -80,7 +155,7 @@ local function tierFor(player: Player): number
 	if not profile then
 		return 0
 	end
-	return UpgradeMath.wingTier(profile.data.upgrades)
+	return UpgradeMath.clampWing(profile.data.equippedWing)
 end
 
 local function blankPart(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
@@ -145,7 +220,7 @@ local function emitter(
 	return drip
 end
 
-local function addTrail(feather: BasePart, side: number, length: number)
+local function addTrail(feather: BasePart, side: number, length: number, colorA: Color3, colorB: Color3)
 	local lead = Instance.new("Attachment")
 	lead.Name = "TrailLead"
 	lead.Position = Vector3.new(side * length * 0.35, 0.05, 0)
@@ -163,7 +238,7 @@ local function addTrail(feather: BasePart, side: number, length: number)
 	trail.FaceCamera = true
 	trail.LightEmission = 0.45
 	trail.Enabled = false
-	trail.Color = ColorSequence.new(Palette.cream, Palette.gold)
+	trail.Color = ColorSequence.new(colorA, colorB)
 	trail.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.25),
 		NumberSequenceKeypoint.new(1, 1),
@@ -192,6 +267,7 @@ function WingsService.regrow(character: Model)
 	local player = Players:GetPlayerFromCharacter(character)
 	local tier = if player then tierFor(player) else 0
 	local spec = TIERS[tier] or TIERS[0]
+	local look = LOOK[tier] or LOOK[0]
 	character:SetAttribute("WingTier", tier)
 
 	for _, side in { -1, 1 } do
@@ -200,7 +276,7 @@ function WingsService.regrow(character: Model)
 		model:SetAttribute("Side", side)
 		model:SetAttribute("Tier", tier)
 
-		local bone = blankPart("Bone", Vector3.new(0.55, 0.55, 0.7), Palette.gold, Enum.Material.Metal)
+		local bone = blankPart("Bone", Vector3.new(0.55, 0.55, 0.7), look.frame, Enum.Material.Metal)
 		bone:SetAttribute("Role", "Frame")
 		bone.Parent = model
 		hinge(
@@ -212,31 +288,25 @@ function WingsService.regrow(character: Model)
 
 		local light = Instance.new("PointLight")
 		light.Name = "HeatLight"
-		light.Color = Palette.gold
+		light.Color = look.trim
 		light.Range = 8
 		light.Brightness = 0
 		light.Enabled = false
 		light.Parent = bone
 
-		local spar = blankPart(
-			"Spar",
-			Vector3.new(spec.span, 0.16, 0.16),
-			if spec.gilded then Palette.gold else Palette.bronze,
-			Enum.Material.Metal
-		)
+		local spar = blankPart("Spar", Vector3.new(spec.span, 0.16, 0.16), look.frame, Enum.Material.Metal)
 		spar:SetAttribute("Role", "Frame")
 		spar.Parent = model
 		hinge(bone, spar, "SparHinge", CFrame.new(side * spec.span * 0.48, 0.02, 0))
 
-		local trimColor = if spec.gilded then Palette.goldBright else Palette.bronze
 		local trim =
-			blankPart("Trim", Vector3.new(spec.span * 0.92, 0.08, 0.22), trimColor, Enum.Material.Metal)
+			blankPart("Trim", Vector3.new(spec.span * 0.92, 0.08, 0.22), look.trim, Enum.Material.Metal)
 		trim:SetAttribute("Role", "Trim")
 		trim.Parent = model
 		hinge(bone, trim, "TrimHinge", CFrame.new(side * spec.span * 0.46, 0.14, -0.02))
 
 		for index, feather in spec.feathers do
-			local shade = if index % 2 == 0 then Palette.featherShade else Palette.feather
+			local shade = if index % 2 == 0 then look.shade else look.feather
 			local panel = blankPart(
 				"Feather" .. tostring(index),
 				Vector3.new(feather.len, 0.1, feather.width),
@@ -276,14 +346,13 @@ function WingsService.regrow(character: Model)
 					Vector3.new(0, 1, 0),
 					0.28
 				)
-				addTrail(panel, side, feather.len)
+				addTrail(panel, side, feather.len, look.trailA, look.trailB)
 			end
 		end
 
 		if spec.gilded then
 			local tipLen = spec.feathers[1].len
-			local tip =
-				blankPart("Tip", Vector3.new(0.7, 0.08, 0.42), Palette.goldBright, Enum.Material.Metal)
+			local tip = blankPart("Tip", Vector3.new(0.7, 0.08, 0.42), look.trim, Enum.Material.Metal)
 			tip:SetAttribute("Role", "Trim")
 			tip.Parent = model
 			hinge(
@@ -416,7 +485,7 @@ function WingsService.melt(character: Model)
 			end)
 		end
 		if parts[1] then
-			for _ = 1, 4 do
+			for _ = 1, 2 do
 				shedBit(parts[1].CFrame, outward, parent)
 			end
 		end
@@ -447,7 +516,7 @@ local function refreshTier(player: Player)
 	if not profile then
 		return
 	end
-	local tier = UpgradeMath.wingTier(profile.data.upgrades)
+	local tier = UpgradeMath.clampWing(profile.data.equippedWing)
 	if character:GetAttribute("WingTier") ~= tier then
 		WingsService.regrow(character)
 	end

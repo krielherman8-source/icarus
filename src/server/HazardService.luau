@@ -3,7 +3,6 @@
 -- throws an anchored bolt through the flight lane. Bolts do not collide; the
 -- client reports a graze and we only destroy a bolt the pilot is actually near.
 
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +28,7 @@ type Launcher = {
 	distance: number,
 	kind: string,
 	nextArm: number,
-	telegraph: BasePart?,
+	beam: BasePart,
 	launchAt: number,
 	zone: Zone?,
 }
@@ -42,6 +41,7 @@ type Bolt = {
 
 local launchers: { Launcher } = {}
 local bolts: { Bolt } = {}
+local freeBolts: { BasePart } = {}
 local folder: Folder? = nil
 local nextId = 0
 
@@ -83,17 +83,34 @@ local function pilotInRange(pad: BasePart): boolean
 end
 
 local function clearTelegraph(launcher: Launcher)
-	local beam = launcher.telegraph
-	launcher.telegraph = nil
+	launcher.beam.Transparency = 1
 	launcher.launchAt = 0
 	launcher.zone = nil
-	if beam then
-		beam:Destroy()
-	end
 	local light = launcher.pad:FindFirstChild("VentLight")
 	if light and light:IsA("PointLight") then
 		light.Brightness = 0.35
 	end
+end
+
+local function releaseBolt(part: BasePart)
+	part:SetAttribute("Live", false)
+	part.Transparency = 1
+	local ribbon = part:FindFirstChildOfClass("Trail")
+	if ribbon then
+		ribbon.Enabled = false
+	end
+	part.CFrame = CFrame.new(0, -800, 0)
+	table.insert(freeBolts, part)
+end
+
+local function retire(part: BasePart)
+	for index, bolt in bolts do
+		if bolt.part == part then
+			table.remove(bolts, index)
+			break
+		end
+	end
+	releaseBolt(part)
 end
 
 local function spawnBolt(launcher: Launcher, zone: Zone)
@@ -101,7 +118,8 @@ local function spawnBolt(launcher: Launcher, zone: Zone)
 	if not holder then
 		return
 	end
-	if #bolts >= Config.Hazards.MaxAlive then
+	local bolt = table.remove(freeBolts)
+	if not bolt then
 		return
 	end
 	local pad = launcher.pad
@@ -110,55 +128,28 @@ local function spawnBolt(launcher: Launcher, zone: Zone)
 	local aim = Vector3.new(origin.X + 36, sea + 96, origin.Z * 0.32)
 	local delta = aim - origin
 	if delta.Magnitude < 1 then
+		table.insert(freeBolts, bolt)
 		return
 	end
 	nextId += 1
 	local kind = launcher.kind
-	local bolt = Instance.new("Part")
-	bolt.Name = "Bolt_" .. tostring(nextId)
-	bolt.Shape = Enum.PartType.Ball
-	bolt.Size = Vector3.new(4.2, 4.2, 4.2)
-	bolt.Material = Enum.Material.Neon
 	bolt.Color = boltColor(kind)
-	bolt.Anchored = true
-	bolt.CanCollide = false
-	bolt.CanQuery = false
-	bolt.CanTouch = false
-	bolt.CastShadow = false
+	bolt.Transparency = 0
 	bolt.CFrame = CFrame.new(origin)
 	bolt:SetAttribute("Live", true)
+	bolt:SetAttribute("ShotId", nextId)
 	bolt:SetAttribute("SpeedLoss", zone.speedLoss)
 	bolt:SetAttribute("Heat", zone.heat)
 	bolt:SetAttribute("Kind", kind)
-	bolt.Parent = holder
-
-	local lead = Instance.new("Attachment")
-	lead.Position = Vector3.new(0, 1.1, 0)
-	lead.Parent = bolt
-	local tail = Instance.new("Attachment")
-	tail.Position = Vector3.new(0, -1.1, 0)
-	tail.Parent = bolt
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = lead
-	trail.Attachment1 = tail
-	trail.Lifetime = 0.4
-	trail.LightEmission = 0.65
-	trail.MinLength = 0.05
-	trail.FaceCamera = true
-	trail.Color = ColorSequence.new(bolt.Color, Palette.cream)
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.15),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	trail.Parent = bolt
+	local ribbon = bolt:FindFirstChildOfClass("Trail")
+	if ribbon then
+		ribbon.Color = ColorSequence.new(bolt.Color, Palette.cream)
+		ribbon.Enabled = true
+	end
 
 	local flash = pad:FindFirstChild("LaunchFlash")
 	if flash and flash:IsA("ParticleEmitter") then
-		flash:Emit(16)
+		flash:Emit(8)
 	end
 
 	table.insert(bolts, {
@@ -169,33 +160,19 @@ local function spawnBolt(launcher: Launcher, zone: Zone)
 end
 
 local function beginTelegraph(launcher: Launcher, zone: Zone)
-	local holder = folder
-	if not holder then
-		return
-	end
 	local pad = launcher.pad
 	local height = 78
-	local beam = Instance.new("Part")
-	beam.Name = "Telegraph"
-	beam.Anchored = true
-	beam.CanCollide = false
-	beam.CanQuery = false
-	beam.CanTouch = false
-	beam.CastShadow = false
-	beam.Material = Enum.Material.Neon
+	local beam = launcher.beam
 	beam.Color = boltColor(launcher.kind)
 	beam.Transparency = 0.62
 	beam.Size = Vector3.new(1.6, height, 1.6)
 	beam.CFrame = CFrame.new(pad.Position + Vector3.new(0, height * 0.5 + 1, 0))
-	beam.Parent = holder
 	local light = pad:FindFirstChild("VentLight")
 	if light and light:IsA("PointLight") then
 		light.Brightness = 3.2
 	end
-	launcher.telegraph = beam
 	launcher.launchAt = os.clock() + zone.telegraph
 	launcher.zone = zone
-	Debris:AddItem(beam, zone.telegraph + 0.4)
 end
 
 local function stepBolts(dt: number)
@@ -205,14 +182,14 @@ local function stepBolts(dt: number)
 		local bolt = bolts[index]
 		local part = bolt.part
 		if
-			not part.Parent
-			or os.clock() - bolt.born > Config.Hazards.BoltLifetime
+			os.clock() - bolt.born > Config.Hazards.BoltLifetime
 			or part.Position.Y > ceiling
+			or part:GetAttribute("Live") ~= true
 		then
-			if part.Parent then
-				part:Destroy()
-			end
 			table.remove(bolts, index)
+			if part:GetAttribute("Live") == true then
+				releaseBolt(part)
+			end
 		else
 			part.CFrame = part.CFrame + bolt.velocity * dt
 		end
@@ -222,7 +199,7 @@ end
 local function stepLaunchers()
 	local now = os.clock()
 	for _, launcher in launchers do
-		if launcher.telegraph then
+		if launcher.launchAt > 0 then
 			if now >= launcher.launchAt and launcher.zone then
 				local zone = launcher.zone
 				clearTelegraph(launcher)
@@ -252,17 +229,76 @@ function HazardService.start()
 	end
 	folder = holder
 
+	local function makeBolt(index: number): BasePart
+		local bolt = Instance.new("Part")
+		bolt.Name = "Bolt_" .. tostring(index)
+		bolt.Shape = Enum.PartType.Ball
+		bolt.Size = Vector3.new(3.6, 3.6, 3.6)
+		bolt.Material = Enum.Material.Neon
+		bolt.Color = Palette.gold
+		bolt.Anchored = true
+		bolt.CanCollide = false
+		bolt.CanQuery = false
+		bolt.CanTouch = false
+		bolt.CastShadow = false
+		bolt.Transparency = 1
+		bolt.CFrame = CFrame.new(0, -800, 0)
+		bolt:SetAttribute("Live", false)
+		bolt.Parent = holder
+		local lead = Instance.new("Attachment")
+		lead.Position = Vector3.new(0, 0.9, 0)
+		lead.Parent = bolt
+		local tail = Instance.new("Attachment")
+		tail.Position = Vector3.new(0, -0.9, 0)
+		tail.Parent = bolt
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = lead
+		trail.Attachment1 = tail
+		trail.Lifetime = 0.32
+		trail.LightEmission = 0.55
+		trail.MinLength = 0.05
+		trail.FaceCamera = true
+		trail.Enabled = false
+		trail.Color = ColorSequence.new(Palette.gold, Palette.cream)
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		trail.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		trail.Parent = bolt
+		return bolt
+	end
+
+	for index = 1, Config.Hazards.MaxAlive do
+		table.insert(freeBolts, makeBolt(index))
+	end
+
 	for _, desc in world:GetDescendants() do
 		if desc:IsA("BasePart") and desc.Name == Config.Names.Launcher then
 			local distance = desc:GetAttribute("Distance")
 			local kind = desc:GetAttribute("Kind")
 			if typeof(distance) == "number" and typeof(kind) == "string" then
+				local beam = Instance.new("Part")
+				beam.Name = "Telegraph"
+				beam.Anchored = true
+				beam.CanCollide = false
+				beam.CanQuery = false
+				beam.CanTouch = false
+				beam.CastShadow = false
+				beam.Material = Enum.Material.Neon
+				beam.Transparency = 1
+				beam.Size = Vector3.new(1.4, 70, 1.4)
+				beam.CFrame = CFrame.new(desc.Position)
+				beam.Parent = holder
 				table.insert(launchers, {
 					pad = desc,
 					distance = distance,
 					kind = kind,
 					nextArm = os.clock() + 1.5,
-					telegraph = nil,
+					beam = beam,
 					launchAt = 0,
 					zone = nil,
 				})
@@ -270,12 +306,15 @@ function HazardService.start()
 		end
 	end
 
-	Remotes.event("HazardClear").OnServerEvent:Connect(function(player, boltName: any)
-		if typeof(boltName) ~= "string" then
+	Remotes.event("HazardClear").OnServerEvent:Connect(function(player, boltName: any, shotId: any)
+		if typeof(boltName) ~= "string" or typeof(shotId) ~= "number" then
 			return
 		end
 		local bolt = holder:FindFirstChild(boltName)
-		if not bolt or not bolt:IsA("BasePart") then
+		if not bolt or not bolt:IsA("BasePart") or bolt:GetAttribute("Live") ~= true then
+			return
+		end
+		if bolt:GetAttribute("ShotId") ~= shotId then
 			return
 		end
 		local rig = CharacterUtil.get(player)
@@ -285,7 +324,7 @@ function HazardService.start()
 		if (rig.root.Position - bolt.Position).Magnitude > Config.Hazards.HitRadius + 36 then
 			return
 		end
-		bolt:Destroy()
+		retire(bolt)
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)

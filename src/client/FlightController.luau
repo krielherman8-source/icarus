@@ -59,7 +59,7 @@ local camFocus: Vector3? = nil
 local camRoll = 0
 local flapClick = false
 local dodgeQueued = 0
-local struck: { [string]: boolean } = {}
+local struck: { [number]: boolean } = {}
 
 local keysDown: { [Enum.KeyCode]: boolean } = {}
 local pointerPitch = 0
@@ -190,15 +190,16 @@ local function unbindCamera()
 	end
 end
 
+local footProbe = RaycastParams.new()
+footProbe.FilterType = Enum.RaycastFilterType.Exclude
+
 local function feetOnSurface(root: BasePart, humanoid: Humanoid): boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
 	local character = root.Parent
 	if character then
-		params.FilterDescendantsInstances = { character }
+		footProbe.FilterDescendantsInstances = { character }
 	end
 	local length = humanoid.HipHeight + root.Size.Y * 0.5 + 1.6
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -length, 0), params)
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -length, 0), footProbe)
 	if not hit then
 		return false
 	end
@@ -277,6 +278,7 @@ local function begin(payload: any)
 			drag = finite(payload.drag, Config.Flight.BaseDrag),
 			sinkDivisor = math.max(0.2, finite(payload.sinkDivisor, 1)),
 			climbMultiplier = math.max(0.2, finite(payload.climbMultiplier, 1)),
+			maxSpeed = math.max(1, finite(payload.maxSpeed, Config.Flight.MaxSpeed)),
 		},
 		heatParams = {
 			startAltitude = finite(payload.heatStart, Config.Heat.StartAltitude),
@@ -377,13 +379,19 @@ local function considerHazards(active: Session, root: BasePart)
 		return
 	end
 	for _, bolt in hazards:GetChildren() do
-		if not bolt:IsA("BasePart") or bolt:GetAttribute("Live") ~= true or struck[bolt.Name] then
+		local shotId = bolt:GetAttribute("ShotId")
+		if
+			not bolt:IsA("BasePart")
+			or bolt:GetAttribute("Live") ~= true
+			or typeof(shotId) ~= "number"
+			or struck[shotId]
+		then
 			continue
 		end
 		if (bolt.Position - root.Position).Magnitude > Config.Hazards.HitRadius then
 			continue
 		end
-		struck[bolt.Name] = true
+		struck[shotId] = true
 		local loss = bolt:GetAttribute("SpeedLoss")
 		local heat = bolt:GetAttribute("Heat")
 		active.speed = math.max(12, active.speed - (if typeof(loss) == "number" then loss else 18))
@@ -408,7 +416,7 @@ local function considerHazards(active: Session, root: BasePart)
 		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 		local remote = remotes and remotes:FindFirstChild("HazardClear")
 		if remote and remote:IsA("RemoteEvent") then
-			remote:FireServer(bolt.Name)
+			remote:FireServer(bolt.Name, shotId)
 		end
 		break
 	end

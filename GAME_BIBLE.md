@@ -138,7 +138,9 @@ Best distance is the integer meters of your best paid run.
 
 The Wingwright is a stall on the cliff. Prompt: “Browse upgrades”. The same prompt again, the X button, or a tap on the dimmed background closes it. The board in the world shows level and price. The screen card shows the blurb and the before/after number.
 
-Four upgrades, each level **0–30**. Price of the next level is:
+Six wing pairs, bought in order with coins and then worn. Starter **Wax & Reed** is free. **Bronze-Frame** is **180** coins (one careful glide, or two short ones). Then **Aegean Gull** 720, **Phoenix Feather** 2,600, **Sunforged Gold** 9,000, **Solar Sovereign** 28,000. Each pair multiplies launch speed, raises top speed, cuts drag, and adds lift and heat resistance on top of the four level tracks. The pair you are wearing is sent with the launch, so a purchase applies to the next throw. The feathers on your back match the pair.
+
+Four upgrades, each level **0–30**, still sit beside the wings. Price of the next level is:
 
 `floor(BaseCost × CostGrowth ^ currentLevel + 0.5)`
 

@@ -33,12 +33,13 @@ local function forwardDistance(root: BasePart, originX: number): number
 	return math.max(0, root.Position.X - originX)
 end
 
+local footProbe = RaycastParams.new()
+footProbe.FilterType = Enum.RaycastFilterType.Exclude
+
 local function rayHitsFeet(rig: CharacterUtil.Rig): boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { rig.character }
+	footProbe.FilterDescendantsInstances = { rig.character }
 	local length = rig.humanoid.HipHeight + rig.root.Size.Y * 0.5 + 1.6
-	local hit = workspace:Raycast(rig.root.Position, Vector3.new(0, -length, 0), params)
+	local hit = workspace:Raycast(rig.root.Position, Vector3.new(0, -length, 0), footProbe)
 	if not hit then
 		return false
 	end

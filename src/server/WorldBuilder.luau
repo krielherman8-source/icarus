@@ -51,6 +51,9 @@ local function part(options: PartOptions): Part
 	created.CanCollide = collides
 	created.CanQuery = collides
 	created.CanTouch = false
+	if not collides then
+		created.CastShadow = false
+	end
 	created.TopSurface = Enum.SurfaceType.Smooth
 	created.BottomSurface = Enum.SurfaceType.Smooth
 	if options.shape then
@@ -216,7 +219,7 @@ local function brazier(parent: Instance, position: Vector3)
 	local spark = Instance.new("ParticleEmitter")
 	spark.Name = "Flame"
 	spark.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	spark.Rate = 5
+	spark.Rate = 2
 	spark.Lifetime = NumberRange.new(0.25, 0.55)
 	spark.Speed = NumberRange.new(0.6, 1.6)
 	spark.Acceleration = Vector3.new(0, 3.5, 0)
