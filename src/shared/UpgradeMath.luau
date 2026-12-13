@@ -17,7 +17,6 @@ export type UpgradeLevels = {
 
 export type FlightParams = {
 	drag: number,
-	stallSpeed: number,
 	sinkDivisor: number,
 	climbMultiplier: number,
 }
@@ -58,13 +57,8 @@ function UpgradeMath.flightParams(levels: UpgradeLevels): FlightParams
 		Config.Flight.MinDrag,
 		Config.Flight.BaseDrag * (Config.Flight.DragKeptPerGlideLevel ^ glide)
 	)
-	local stall = math.max(
-		Config.Flight.MinStallSpeed,
-		Config.Flight.BaseStallSpeed - Config.Flight.StallReductionPerLift * lift
-	)
 	return {
 		drag = drag,
-		stallSpeed = stall,
 		sinkDivisor = 1 + Config.Flight.SinkDivisorPerLift * lift,
 		climbMultiplier = 1 + Config.Flight.ClimbMultiplierPerLift * lift,
 	}

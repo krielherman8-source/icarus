@@ -42,6 +42,7 @@ function FlightModel.launchState(levels: UpgradeMath.UpgradeLevels, charge: numb
 end
 
 -- `lifting` is false after the wings melt: real gravity, no lift shaping.
+-- Nose-up bleeds speed through gravity along the path. There is no stall state.
 function FlightModel.step(
 	speed: number,
 	pitch: number,
@@ -50,17 +51,14 @@ function FlightModel.step(
 	lifting: boolean
 ): (number, number)
 	local gravity = if lifting then Config.Flight.Gravity else workspace.Gravity
-	local newPitch = pitch
-	local along: number
-	if lifting and speed < params.stallSpeed then
-		newPitch -= Config.Flight.StallPitchRate * dt
-		along = -gravity * math.sin(newPitch)
-			- params.drag * speed * speed
-			- gravity * Config.Flight.StallPenalty
-	else
-		along = -gravity * math.sin(newPitch) - params.drag * speed * speed
-	end
+	local along = -gravity * math.sin(pitch) - params.drag * speed * speed
 	local newSpeed = math.clamp(speed + along * dt, 0, Config.Flight.MaxSpeed)
+	local newPitch = pitch
+	if lifting and Config.Flight.SettleSpeed > 0 then
+		local fade = 1 - math.clamp(newSpeed / Config.Flight.SettleSpeed, 0, 1)
+		local blend = math.min(1, Config.Flight.SettleRate * fade * dt)
+		newPitch = pitch + (Config.Flight.SettlePitch - pitch) * blend
+	end
 	return newSpeed, newPitch
 end
 
@@ -78,6 +76,10 @@ function FlightModel.velocity(
 	end
 	local horizontal = math.cos(pitch) * speed
 	local vertical = sine * speed * scale
+	if lifting and Config.Flight.SettleSpeed > 0 then
+		local fade = 1 - math.clamp(speed / Config.Flight.SettleSpeed, 0, 1)
+		vertical -= Config.Flight.SettleMush * fade
+	end
 	local velocity = Vector3.new(horizontal * math.cos(yaw), vertical, horizontal * math.sin(yaw))
 	if not lifting and velocity.Y < -Config.Flight.TerminalFallSpeed then
 		velocity = Vector3.new(velocity.X, -Config.Flight.TerminalFallSpeed, velocity.Z)

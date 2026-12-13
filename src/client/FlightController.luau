@@ -252,7 +252,6 @@ local function begin(payload: any)
 		originX = finite(payload.originX, 0),
 		params = {
 			drag = finite(payload.drag, Config.Flight.BaseDrag),
-			stallSpeed = finite(payload.stallSpeed, Config.Flight.BaseStallSpeed),
 			sinkDivisor = math.max(0.2, finite(payload.sinkDivisor, 1)),
 			climbMultiplier = math.max(0.2, finite(payload.climbMultiplier, 1)),
 		},
@@ -313,7 +312,7 @@ local function tryFlap(active: Session)
 	flapClick = false
 	active.nextFlap = os.clock() + active.flapCooldown
 	active.pitch += active.flapPitch
-	active.speed = math.max(active.params.stallSpeed * 0.9, active.speed - active.flapSpeedCost)
+	active.speed = math.max(0, active.speed - active.flapSpeedCost)
 	active.flapVy = math.min(active.flapLift * 1.35, active.flapVy + active.flapLift)
 	active.flapVisual = 1
 end
@@ -435,8 +434,6 @@ local function step(dt: number)
 		status = "WINGS MELTING"
 	elseif altitude > active.heatParams.startAltitude then
 		status = "THE WAX IS WARMING"
-	elseif active.speed < active.params.stallSpeed * 1.15 then
-		status = "STALL — NOSE DOWN"
 	end
 	HUD.setFlightReadout(
 		distance,

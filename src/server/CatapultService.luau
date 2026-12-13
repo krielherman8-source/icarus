@@ -230,7 +230,6 @@ local function launch(seat: Seat)
 		yaw = launched.yaw,
 		originX = built.launchOrigin.X,
 		drag = params.drag,
-		stallSpeed = params.stallSpeed,
 		sinkDivisor = params.sinkDivisor,
 		climbMultiplier = params.climbMultiplier,
 		heatStart = heat.startAltitude,

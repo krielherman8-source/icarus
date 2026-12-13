@@ -43,9 +43,6 @@ Config.Flight = {
 	-- Each Glide Efficiency level multiplies drag by this. Lower drag = longer flights.
 	DragKeptPerGlideLevel = 0.93,
 	MinDrag = 0.00035,
-	BaseStallSpeed = 33,
-	StallReductionPerLift = 0.6,
-	MinStallSpeed = 16,
 	-- While descending, vertical speed is divided by (1 + this * liftLevel).
 	SinkDivisorPerLift = 0.055,
 	-- While climbing, vertical speed is multiplied by (1 + this * liftLevel).
@@ -55,9 +52,14 @@ Config.Flight = {
 	-- Fast enough that a dive or a pull-up is a decision, not a slow drift.
 	PitchRate = math.rad(128),
 	YawRate = math.rad(158),
-	StallPitchRate = math.rad(50),
-	StallPenalty = 0.5,
 	MaxSpeed = 520,
+	-- As airspeed falls, the nose eases toward a shallow glide and a little sink
+	-- appears. This is a fade, not a stall: no speed lock, no extra gravity hit,
+	-- and the stick still pitches through it. Zero effect at SettleSpeed and above.
+	SettleSpeed = 48,
+	SettlePitch = math.rad(-8),
+	SettleRate = 1.4,
+	SettleMush = 12,
 	TerminalFallSpeed = 90,
 	MousePitch = 0.0034,
 	MouseYaw = 0.0028,

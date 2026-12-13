@@ -63,21 +63,20 @@ Three feather panels per side, welded to the torso (R15 or R6). They are visual.
 
 **Lift** (0–30) does not add a motor. It changes the path:
 
-- Stall speed starts at **33** and drops by **0.6** per level, floored at **16**.
 - While the nose is down, vertical speed is divided by `1 + 0.055 × level`. Level 10 sinks at about **0.65×**. Level 30 sinks at about **0.38×**.
 - While the nose is up, vertical speed is multiplied by `1 + 0.035 × level`. Level 10 climbs at **1.35×**. Level 30 climbs at **2.05×**.
 
 **Glide Efficiency** (0–30) multiplies drag by **0.93** per level, starting from **0.0022**, and never goes below **0.00035**.
 
-| Level (both Lift and Glide) | Drag | Stall speed | Descent scale | Climb scale |
-| --- | ---: | ---: | ---: | ---: |
-| 0 | 0.00220 | 33 | 1.00 | 1.00 |
-| 5 | 0.00153 | 30 | 0.78 | 1.18 |
-| 10 | 0.00106 | 27 | 0.65 | 1.35 |
-| 20 | 0.00052 | 21 | 0.48 | 1.70 |
-| 30 | 0.00035 (the floor) | 16 | 0.38 | 2.05 |
+| Level (both Lift and Glide) | Drag | Descent scale | Climb scale |
+| --- | ---: | ---: | ---: |
+| 0 | 0.00220 | 1.00 | 1.00 |
+| 5 | 0.00153 | 0.78 | 1.18 |
+| 10 | 0.00106 | 0.65 | 1.35 |
+| 20 | 0.00052 | 0.48 | 1.70 |
+| 30 | 0.00035 (the floor) | 0.38 | 2.05 |
 
-Pitch is the flight path. Positive is nose up, clamped to **+38° / −78°**. Keyboard pitch is **128°/s**, yaw **158°/s**. Banking leans up to **54°** and adds a little extra yaw (`BankTurnBonus` 0.24) so a carve tightens. Below stall speed the nose is forced down at **50°/s** and an extra **0.5×** flight-gravity penalty is applied. Speed is capped at **520**.
+Pitch is the flight path. Positive is nose up, clamped to **+38° / −78°**. Keyboard pitch is **128°/s**, yaw **158°/s**. Banking leans up to **54°** and adds a little extra yaw (`BankTurnBonus` 0.24) so a carve tightens. There is no stall. Nose-up bleeds speed through gravity along the path. Below about **48** studs/s the nose eases toward an **8°** descent and a soft sink fades in (`SettleSpeed`, `SettlePitch`, `SettleMush`); the stick still pitches the whole time. Speed is capped at **520**. Heat and the melt are the hard limits, not airspeed.
 
 **Wing flap — [BUILT].** Space, gamepad A / LT, or the on-screen FLAP button. It pitches the nose up a few degrees, adds an upward kick, and spends a little speed. The kick is world-up only, so it cannot increase the forward meters the server pays. Cooldown starts at **1.05s** and lift starts at **24** studs/s; Lift shortens the wait and strengthens the kick, Glide makes the speed cost smaller (`UpgradeMath.flapTuning`). Spamming it is a climb tool, not a second engine.
 
