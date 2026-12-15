@@ -63,6 +63,15 @@ function UpgradeMath.cost(id: UpgradeId, currentLevel: number): number?
 	return math.floor(def.BaseCost * (def.CostGrowth ^ currentLevel) + 0.5)
 end
 
+function UpgradeMath.slingPower(elapsed: number): number
+	local period = Config.Catapult.OscillateSeconds
+	if type(period) ~= "number" or period <= 0 then
+		return 1
+	end
+	local phase = (elapsed % period) / period
+	return 0.5 - 0.5 * math.cos(phase * math.pi * 2)
+end
+
 function UpgradeMath.clampWing(tier: number): number
 	if type(tier) ~= "number" or tier ~= tier then
 		return 0
@@ -78,6 +87,24 @@ function UpgradeMath.wingDef(tier: number): WingTierDef
 		end
 	end
 	return Config.WingTiers[1]
+end
+
+function UpgradeMath.clampColor(index: number): number
+	local last = #Config.WingColors - 1
+	if type(index) ~= "number" or index ~= index then
+		return 0
+	end
+	return math.clamp(math.floor(index), 0, math.max(0, last))
+end
+
+function UpgradeMath.wingColor(index: number): Color3
+	local id = UpgradeMath.clampColor(index)
+	for _, entry in Config.WingColors do
+		if entry.Id == id then
+			return entry.Color
+		end
+	end
+	return Config.WingColors[1].Color
 end
 
 function UpgradeMath.wingSummary(tier: number): string

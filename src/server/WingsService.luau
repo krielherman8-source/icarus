@@ -158,6 +158,14 @@ local function tierFor(player: Player): number
 	return UpgradeMath.clampWing(profile.data.equippedWing)
 end
 
+local function colorFor(player: Player): number
+	local profile = DataService.get(player)
+	if not profile then
+		return 0
+	end
+	return UpgradeMath.clampColor(profile.data.wingColor)
+end
+
 local function blankPart(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
 	local created = Instance.new("Part")
 	created.Name = name
@@ -233,10 +241,10 @@ local function addTrail(feather: BasePart, side: number, length: number, colorA:
 	trail.Name = "Ribbon"
 	trail.Attachment0 = lead
 	trail.Attachment1 = tail
-	trail.Lifetime = 0.38
+	trail.Lifetime = 0.5
 	trail.MinLength = 0.05
 	trail.FaceCamera = true
-	trail.LightEmission = 0.45
+	trail.LightEmission = 0.85
 	trail.Enabled = false
 	trail.Color = ColorSequence.new(colorA, colorB)
 	trail.Transparency = NumberSequence.new({
@@ -268,7 +276,12 @@ function WingsService.regrow(character: Model)
 	local tier = if player then tierFor(player) else 0
 	local spec = TIERS[tier] or TIERS[0]
 	local look = LOOK[tier] or LOOK[0]
+	local dye = if player then UpgradeMath.wingColor(colorFor(player)) else Palette.feather
+	local featherColor = look.feather:Lerp(dye, 0.62)
+	local shadeColor = look.shade:Lerp(dye, 0.45)
+	local trailA = dye:Lerp(look.trailA, 0.35)
 	character:SetAttribute("WingTier", tier)
+	character:SetAttribute("WingColor", if player then colorFor(player) else 0)
 
 	for _, side in { -1, 1 } do
 		local model = Instance.new("Model")
@@ -288,10 +301,12 @@ function WingsService.regrow(character: Model)
 
 		local light = Instance.new("PointLight")
 		light.Name = "HeatLight"
-		light.Color = look.trim
-		light.Range = 8
-		light.Brightness = 0
-		light.Enabled = false
+		local glowBase = if tier >= 5 then 0.65 elseif tier >= 4 then 0.4 elseif tier >= 3 then 0.18 else 0
+		light.Color = look.trim:Lerp(dye, 0.4)
+		light.Range = 10
+		light.Brightness = glowBase
+		light.Enabled = glowBase > 0
+		light:SetAttribute("GlowBase", glowBase)
 		light.Parent = bone
 
 		local spar = blankPart("Spar", Vector3.new(spec.span, 0.16, 0.16), look.frame, Enum.Material.Metal)
@@ -306,7 +321,7 @@ function WingsService.regrow(character: Model)
 		hinge(bone, trim, "TrimHinge", CFrame.new(side * spec.span * 0.46, 0.14, -0.02))
 
 		for index, feather in spec.feathers do
-			local shade = if index % 2 == 0 then look.shade else look.feather
+			local shade = if index % 2 == 0 then shadeColor else featherColor
 			local panel = blankPart(
 				"Feather" .. tostring(index),
 				Vector3.new(feather.len, 0.1, feather.width),
@@ -346,7 +361,19 @@ function WingsService.regrow(character: Model)
 					Vector3.new(0, 1, 0),
 					0.28
 				)
-				addTrail(panel, side, feather.len, look.trailA, look.trailB)
+				addTrail(panel, side, feather.len, trailA, look.trailB)
+				local streak = Instance.new("ParticleEmitter")
+				streak.Name = "Streak"
+				streak.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+				streak.Rate = 0
+				streak.Lifetime = NumberRange.new(0.18, 0.35)
+				streak.Speed = NumberRange.new(0, 0.4)
+				streak.LightEmission = 0.85
+				streak.LockedToPart = true
+				streak.Size = NumberSequence.new(0.35, 0.05)
+				streak.Transparency = NumberSequence.new(0.2, 1)
+				streak.Color = ColorSequence.new(trailA, look.trailB)
+				streak.Parent = panel
 			end
 		end
 
@@ -517,7 +544,8 @@ local function refreshTier(player: Player)
 		return
 	end
 	local tier = UpgradeMath.clampWing(profile.data.equippedWing)
-	if character:GetAttribute("WingTier") ~= tier then
+	local colorIndex = UpgradeMath.clampColor(profile.data.wingColor)
+	if character:GetAttribute("WingTier") ~= tier or character:GetAttribute("WingColor") ~= colorIndex then
 		WingsService.regrow(character)
 	end
 end

@@ -9,6 +9,7 @@ Config.Names = {
 	WorldFolder = "ICARUS",
 	ShopBoard = "ShopBoard",
 	ShopPrompt = "ShopPrompt",
+	WingPrompt = "WingPrompt",
 	CatapultPrompt = "CatapultPrompt",
 	Pouch = "Pouch",
 	Spawn = "LaunchSpawn",
@@ -155,6 +156,8 @@ Config.Catapult = {
 	MinSpeedFraction = 0.42,
 	MinCharge = 0.18,
 	ChargeSeconds = 1.15,
+	-- While the bands are drawn, launch power rises and falls. Release on the peak.
+	OscillateSeconds = 1.4,
 	MaxPullStuds = 9,
 	BasePitchDegrees = 26,
 	ExtraPitchDegrees = 8,
@@ -205,6 +208,16 @@ Config.UpgradeOrder = { "LaunchPower", "Lift", "GlideEfficiency", "HeatResistanc
 -- Bought with flight coins, then worn. Each pair is a jump in speed, glide, lift, and heat.
 -- Starter is free. The next pair is meant to fall out of one good glide or two short ones.
 Config.MaxWingTier = 5
+
+-- Dyes mix into the tier's feathers. Saved with the profile.
+Config.WingColors = {
+	{ Id = 0, Name = "Cream", Color = Color3.fromRGB(246, 236, 214) },
+	{ Id = 1, Name = "Aegean", Color = Color3.fromRGB(92, 196, 206) },
+	{ Id = 2, Name = "Ember", Color = Color3.fromRGB(255, 138, 62) },
+	{ Id = 3, Name = "Gold", Color = Color3.fromRGB(232, 186, 78) },
+	{ Id = 4, Name = "Olive", Color = Color3.fromRGB(122, 158, 78) },
+	{ Id = 5, Name = "Wine", Color = Color3.fromRGB(176, 72, 86) },
+}
 Config.WingTiers = {
 	{
 		Id = 0,
@@ -279,6 +292,8 @@ Config.Run = {
 	MinAirTime = 1.05,
 	-- Forward progress below this, once you've stopped, is a failed launch (no coins).
 	FailDistance = 14,
+	-- Results stay up, then the pilot is sent back to the lobby.
+	SummarySeconds = 7,
 }
 
 Config.AntiCheat = {

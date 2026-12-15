@@ -819,6 +819,80 @@ local function buildShrine(parent: Instance, surface: number): ProximityPrompt
 	return prompt
 end
 
+local function buildWingStall(parent: Instance, surface: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "WingStall"
+	folder.Parent = parent
+
+	local origin = Vector3.new(-100, surface, 8)
+	part({
+		name = "StallCounter",
+		size = Vector3.new(10, 3.4, 3.4),
+		position = origin + Vector3.new(0, 1.7, 0),
+		color = Palette.wood,
+		material = Enum.Material.WoodPlanks,
+		parent = folder,
+	})
+	part({
+		name = "StallTrim",
+		size = Vector3.new(10.4, 0.25, 3.6),
+		position = origin + Vector3.new(0, 3.5, 0),
+		color = Palette.gold,
+		material = Enum.Material.Metal,
+		canCollide = false,
+		parent = folder,
+	})
+	decor({
+		name = "Awning",
+		size = Vector3.new(11, 0.28, 5),
+		cframe = CFrame.new(origin + Vector3.new(0, 5.6, 0.4)) * CFrame.Angles(math.rad(-8), 0, 0),
+		color = Palette.banner,
+		material = Enum.Material.Fabric,
+		parent = folder,
+	})
+	for _, side in { -1, 1 } do
+		part({
+			name = "StallPost",
+			size = Vector3.new(0.45, 5.2, 0.45),
+			position = origin + Vector3.new(side * 4.6, 2.6, -1.4),
+			color = Palette.woodDark,
+			material = Enum.Material.Wood,
+			parent = folder,
+		})
+		decor({
+			name = "DisplayWing",
+			size = Vector3.new(3.2, 0.12, 1.1),
+			cframe = CFrame.new(origin + Vector3.new(side * 2.2, 4.2, 0.2))
+				* CFrame.Angles(0, 0, math.rad(side * 18)),
+			color = Palette.feather,
+			material = Enum.Material.SmoothPlastic,
+			parent = folder,
+		})
+	end
+	local sign = part({
+		name = "StallSign",
+		size = Vector3.new(8, 2.2, 0.3),
+		position = origin + Vector3.new(0, 6.4, -1.2),
+		color = Palette.ink,
+		material = Enum.Material.Wood,
+		canCollide = false,
+		parent = folder,
+	})
+	surfaceText(sign, Enum.NormalId.Front, "WING STALL", Palette.gold)
+	surfaceText(sign, Enum.NormalId.Back, "WING STALL", Palette.gold)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = Config.Names.WingPrompt
+	prompt.ActionText = "Browse wings"
+	prompt.ObjectText = "Wing Stall"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = folder:FindFirstChild("StallCounter")
+end
+
 local function buildArch(parent: Instance, x: number, sea: number, distance: number)
 	local model = Instance.new("Model")
 	model.Name = "Arch"
@@ -1052,6 +1126,7 @@ function WorldBuilder.build(): World
 	local spawnPad = buildHeadland(folder, surface)
 	local pouch, catapultPrompt = buildCatapult(folder, surface)
 	local shopPrompt = buildShrine(folder, surface)
+	buildWingStall(folder, surface)
 	local origin = pouch.Position
 	buildCourse(folder, origin.X, sea)
 	buildSun(folder, origin.X, sea)

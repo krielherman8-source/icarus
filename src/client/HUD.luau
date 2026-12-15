@@ -429,12 +429,13 @@ function HUD.setCharge(visible: boolean, alpha: number)
 	end
 	local clamped = math.clamp(alpha, 0, 1)
 	chargeFill.Size = UDim2.fromScale(clamped, 1)
+	local percent = tostring(math.floor(clamped * 100 + 0.5))
 	if clamped < 0.18 then
-		chargeText.Text = "Hold to pull back"
-	elseif clamped < 1 then
-		chargeText.Text = "Release to launch  " .. tostring(math.floor(clamped * 100 + 0.5)) .. "%"
+		chargeText.Text = "Too light — let it rise"
+	elseif clamped > 0.82 then
+		chargeText.Text = "PEAK — release!  " .. percent .. "%"
 	else
-		chargeText.Text = "Full draw — release!"
+		chargeText.Text = "Timing  " .. percent .. "%"
 	end
 end
 

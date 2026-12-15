@@ -24,6 +24,7 @@ type Seat = {
 	charge: number,
 	holding: boolean,
 	lastHold: number,
+	holdStart: number,
 }
 
 local world: WorldBuilder.World? = nil
@@ -124,6 +125,7 @@ local function clearSeat(launching: boolean)
 	if seat.player.Parent ~= nil then
 		seat.player:SetAttribute("InCatapult", false)
 		seat.player:SetAttribute("CatapultCharge", 0)
+		seat.player:SetAttribute("ChargeEpoch", nil)
 	end
 	if launching then
 		return
@@ -203,6 +205,7 @@ local function launch(seat: Seat)
 	movePouch(restCFrame, 0)
 	player:SetAttribute("InCatapult", false)
 	player:SetAttribute("CatapultCharge", 0)
+	player:SetAttribute("ChargeEpoch", nil)
 	launchBurst(built.pouch.Position + Vector3.new(0, 1.2, 0))
 
 	local wing = profile.data.equippedWing
@@ -264,6 +267,7 @@ local function enter(player: Player)
 		charge = 0,
 		holding = false,
 		lastHold = 0,
+		holdStart = 0,
 	}
 	occupant = seat
 	setPromptEnabled(false)
@@ -288,18 +292,33 @@ function CatapultService.start(built: WorldBuilder.World)
 		clearSeat(false)
 	end)
 
-	Remotes.event("ChargeHeld").OnServerEvent:Connect(function(player, held: any)
+	Remotes.event("ChargeHeld").OnServerEvent:Connect(function(player, held: any, reported: any)
 		local seat = seatOf(player)
 		if not seat or typeof(held) ~= "boolean" then
 			return
 		end
 		if held then
+			if not seat.holding then
+				seat.holdStart = workspace:GetServerTimeNow()
+				player:SetAttribute("ChargeEpoch", seat.holdStart)
+			end
 			seat.holding = true
 			seat.lastHold = os.clock()
 			return
 		end
+		if not seat.holding then
+			return
+		end
 		seat.holding = false
-		if seat.charge >= Config.Catapult.MinCharge then
+		player:SetAttribute("ChargeEpoch", nil)
+		local elapsed = workspace:GetServerTimeNow() - seat.holdStart
+		local serverPower = UpgradeMath.slingPower(elapsed)
+		local power = serverPower
+		if typeof(reported) == "number" and math.abs(reported - serverPower) <= 0.22 then
+			power = math.clamp(reported, 0, 1)
+		end
+		seat.charge = power
+		if power >= Config.Catapult.MinCharge then
 			launch(seat)
 		else
 			seat.charge = 0
@@ -307,7 +326,7 @@ function CatapultService.start(built: WorldBuilder.World)
 		end
 	end)
 
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(function(_dt)
 		local seat = occupant
 		if not seat or not seat.holding then
 			return
@@ -315,10 +334,12 @@ function CatapultService.start(built: WorldBuilder.World)
 		if os.clock() - seat.lastHold > Config.Catapult.HoldTimeout then
 			seat.holding = false
 			seat.charge = 0
+			seat.player:SetAttribute("ChargeEpoch", nil)
 			applyCharge(seat)
 			return
 		end
-		seat.charge = math.min(1, seat.charge + dt / Config.Catapult.ChargeSeconds)
+		local elapsed = workspace:GetServerTimeNow() - seat.holdStart
+		seat.charge = UpgradeMath.slingPower(elapsed)
 		applyCharge(seat)
 	end)
 

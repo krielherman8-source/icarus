@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local GuiUtil = require(script.Parent.GuiUtil)
 local ClientData = require(script.Parent.ClientData)
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local RunSummary = {}
 
@@ -15,6 +16,9 @@ local screen: ScreenGui
 local titleLabel: TextLabel
 local bodyLabel: TextLabel
 local recordLabel: TextLabel
+local countdownLabel: TextLabel
+local showingToken = 0
+local dismiss: () -> ()
 
 local function reasonCopy(reason: string, distance: number): (string, string)
 	if distance < 8 then
@@ -54,12 +58,27 @@ local function show(payload: any)
 	recordLabel.Visible = isRecord
 	recordLabel.Text = if isRecord then "New best." else ""
 	screen.Enabled = true
+	showingToken += 1
+	local token = showingToken
+	local endsAt = os.clock() + Config.Run.SummarySeconds
+	task.spawn(function()
+		while token == showingToken and screen.Enabled do
+			local left = math.ceil(endsAt - os.clock())
+			if left <= 0 then
+				dismiss()
+				return
+			end
+			countdownLabel.Text = "Returning to the lobby in " .. tostring(left) .. "s"
+			task.wait(0.2)
+		end
+	end)
 end
 
-local function dismiss()
+function dismiss()
 	if not screen.Enabled then
 		return
 	end
+	showingToken += 1
 	screen.Enabled = false
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 	local remote = remotes and remotes:FindFirstChild("ReturnToPad")
@@ -80,14 +99,14 @@ function RunSummary.start()
 	local card = Instance.new("Frame")
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.5)
-	card.Size = UDim2.new(0.88, 0, 0, 360)
+	card.Size = UDim2.new(0.88, 0, 0, 390)
 	card.BackgroundColor3 = palette.panel
 	card.BorderSizePixel = 0
 	card.Parent = screen
 	GuiUtil.corner(card, 16)
 	GuiUtil.stroke(card, palette.gold, 1.5)
 	local cap = Instance.new("UISizeConstraint")
-	cap.MaxSize = Vector2.new(480, 400)
+	cap.MaxSize = Vector2.new(480, 430)
 	cap.Parent = card
 
 	titleLabel = Instance.new("TextLabel")
@@ -125,6 +144,17 @@ function RunSummary.start()
 	recordLabel.Text = ""
 	recordLabel.Parent = card
 
+	countdownLabel = Instance.new("TextLabel")
+	countdownLabel.BackgroundTransparency = 1
+	countdownLabel.Position = UDim2.fromOffset(20, 286)
+	countdownLabel.Size = UDim2.new(1, -40, 0, 18)
+	countdownLabel.Font = Enum.Font.Gotham
+	countdownLabel.TextSize = 14
+	countdownLabel.TextXAlignment = Enum.TextXAlignment.Left
+	countdownLabel.TextColor3 = palette.dim
+	countdownLabel.Text = ""
+	countdownLabel.Parent = card
+
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 1)
 	button.Position = UDim2.new(0.5, 0, 1, -16)
@@ -133,7 +163,7 @@ function RunSummary.start()
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 18
 	button.TextColor3 = palette.ink
-	button.Text = "Return to the lobby"
+	button.Text = "Return now"
 	button.Parent = card
 	GuiUtil.corner(button, 10)
 	button.MouseButton1Click:Connect(dismiss)

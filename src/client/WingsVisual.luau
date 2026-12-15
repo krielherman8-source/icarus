@@ -77,9 +77,11 @@ local function paint(wing: Model, alpha: number, bursting: boolean)
 				end
 			end
 		elseif desc:IsA("PointLight") and desc.Name == "HeatLight" then
-			desc.Brightness = glow
+			local base = desc:GetAttribute("GlowBase")
+			local baseBrightness = if typeof(base) == "number" then base else 0
+			desc.Brightness = baseBrightness + glow
 			desc.Color = Palette.gold:Lerp(HOT, alpha)
-			desc.Enabled = glow > 0.05
+			desc.Enabled = desc.Brightness > 0.02
 		elseif desc:IsA("Trail") and alpha > 0.55 then
 			desc.Color = ColorSequence.new(EMBER, HOT)
 		end
@@ -115,6 +117,8 @@ function WingsVisual.setTrails(enabled: boolean)
 		for _, desc in wing:GetDescendants() do
 			if desc:IsA("Trail") then
 				desc.Enabled = enabled
+			elseif desc:IsA("ParticleEmitter") and desc.Name == "Streak" then
+				desc.Rate = if enabled then 5 else 0
 			end
 		end
 	end)

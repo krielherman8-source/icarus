@@ -20,6 +20,9 @@ local wingRows: { [number]: { effect: TextLabel, buy: TextButton } } = {}
 local wingList: ScrollingFrame
 local upgradeList: ScrollingFrame
 local busy = false
+local shopTitle: TextLabel
+local shopSubtitle: TextLabel
+local openTab: (string) -> ()
 
 local function setStatus(text: string, bad: boolean)
 	statusLabel.Text = text
@@ -216,7 +219,19 @@ local function chooseWing(tier: number)
 	invokeWing("PurchaseWing", nil)
 end
 
-function ShopUI.open()
+function ShopUI.open(tab: string?)
+	local which = if tab == "upgrades" then "upgrades" else "wings"
+	if openTab then
+		openTab(which)
+	end
+	if shopTitle then
+		shopTitle.Text = if which == "upgrades" then "WINGWRIGHT" else "WING STALL"
+	end
+	if shopSubtitle then
+		shopSubtitle.Text = if which == "upgrades"
+			then "Levels stack on the wings you wear."
+			else "Buy a pair, dye it, and wear it."
+	end
 	screen.Enabled = true
 	setStatus("", false)
 	refresh()
@@ -338,6 +353,7 @@ function ShopUI.start()
 	title.TextColor3 = palette.gold
 	title.Text = "WINGWRIGHT"
 	title.Parent = card
+	shopTitle = title
 
 	local rule = Instance.new("Frame")
 	rule.Name = "Rule"
@@ -358,6 +374,7 @@ function ShopUI.start()
 	subtitle.TextColor3 = palette.dim
 	subtitle.Text = "The shrine keeps what the flight brought back."
 	subtitle.Parent = card
+	shopSubtitle = subtitle
 
 	local closeButton = Instance.new("TextButton")
 	closeButton.AnchorPoint = Vector2.new(1, 0)
@@ -423,7 +440,43 @@ function ShopUI.start()
 	end
 	wingList = scrolling("Wings")
 	upgradeList = scrolling("Upgrades")
+	openTab = showTab
 	showTab("wings")
+
+	local dyeRow = Instance.new("Frame")
+	dyeRow.Name = "Dyes"
+	dyeRow.LayoutOrder = 0
+	dyeRow.Size = UDim2.new(1, 0, 0, 52)
+	dyeRow.BackgroundColor3 = palette.ink
+	dyeRow.BackgroundTransparency = 0.15
+	dyeRow.BorderSizePixel = 0
+	dyeRow.Parent = wingList
+	GuiUtil.corner(dyeRow, 10)
+	local dyeLabel = Instance.new("TextLabel")
+	dyeLabel.BackgroundTransparency = 1
+	dyeLabel.Position = UDim2.fromOffset(10, 4)
+	dyeLabel.Size = UDim2.fromOffset(48, 44)
+	dyeLabel.Font = Enum.Font.GothamBold
+	dyeLabel.TextSize = 13
+	dyeLabel.TextColor3 = palette.cream
+	dyeLabel.Text = "DYE"
+	dyeLabel.Parent = dyeRow
+	for _, entry in Config.WingColors do
+		local swatch = Instance.new("TextButton")
+		swatch.Name = entry.Name
+		swatch.Position = UDim2.fromOffset(58 + entry.Id * 42, 8)
+		swatch.Size = UDim2.fromOffset(36, 36)
+		swatch.BackgroundColor3 = entry.Color
+		swatch.Text = ""
+		swatch.AutoButtonColor = true
+		swatch.Parent = dyeRow
+		GuiUtil.corner(swatch, 8)
+		GuiUtil.stroke(swatch, palette.gold, 1)
+		local colorId = entry.Id
+		swatch.MouseButton1Click:Connect(function()
+			invokeWing("SetWingColor", colorId)
+		end)
+	end
 
 	for index, def in Config.WingTiers do
 		local row = Instance.new("Frame")
@@ -567,11 +620,12 @@ function ShopUI.start()
 		if player ~= Players.LocalPlayer then
 			return
 		end
-		if prompt.Name == Config.Names.ShopPrompt then
+		if prompt.Name == Config.Names.ShopPrompt or prompt.Name == Config.Names.WingPrompt then
+			local tab = if prompt.Name == Config.Names.WingPrompt then "wings" else "upgrades"
 			if screen.Enabled then
 				ShopUI.close()
 			else
-				ShopUI.open()
+				ShopUI.open(tab)
 			end
 		end
 	end)

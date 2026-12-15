@@ -241,32 +241,46 @@ local function wingTransform(
 	flap: number,
 	pitchInput: number,
 	roll: number,
+	pitch: number,
 	now: number
 ): CFrame
 	if mode == "catapult" then
-		return CFrame.Angles(0.35, side * 0.35, side * 0.85)
+		return CFrame.Angles(0.2, side * 0.25, side * 0.7)
 	elseif mode == "melt" then
 		return CFrame.Angles(math.sin(now * 11) * 0.45, side * 0.2, side * 1.15)
 	elseif mode == "fly" then
-		local beat = math.sin(now * 2.5) * (0.05 + flap * 0.22)
-		local lift = pitchInput * 0.16 + flap * 0.62
+		local flex = math.clamp(pitch, -1.1, 0.7) * 0.42
+		local flapRate = 2.6 + flap * 8
+		local beat = math.sin(now * flapRate) * (0.1 + flap * 0.95)
+		local lift = pitchInput * 0.14 + flap * 0.55
 		return CFrame.Angles(
-			-0.06 + beat + lift * 0.35,
-			side * beat * 0.2,
-			side * (0.18 - lift * 0.12 - roll * 0.2)
+			-0.04 + beat + lift * 0.4 + flex * 0.25,
+			side * (0.12 + beat * 0.35),
+			side * (0.28 + beat * 0.45 - roll * 0.22)
 		)
 	end
-	local breathe = math.sin(now * 1.35 + side) * 0.04
-	return CFrame.Angles(0.08 + breathe, 0, side * 0.38)
+	-- Folded on the ground: swept back and tucked, with a slow breath.
+	local breathe = math.sin(now * 1.15 + side) * 0.03
+	return CFrame.Angles(0.62 + breathe, side * 0.95, side * 1.12)
 end
 
-local function featherTransform(index: number, side: number, mode: string, flap: number, now: number): CFrame
+local function featherTransform(
+	index: number,
+	side: number,
+	mode: string,
+	flap: number,
+	pitch: number,
+	now: number
+): CFrame
 	if mode == "melt" then
 		return CFrame.Angles(math.sin(now * 9 + index) * 0.35, 0, side * 0.15)
+	elseif mode == "fly" then
+		local amp = 0.07 + flap * 0.5
+		local wave = math.sin(now * (2.6 + flap * 6) - index * 0.45) * amp
+		local flex = math.clamp(pitch, -0.8, 0.6) * 0.08
+		return CFrame.Angles(wave + flex, 0, side * wave * 0.4)
 	end
-	local amp = if mode == "fly" then 0.05 + flap * 0.16 else 0.02
-	local wave = math.sin(now * 2.5 - index * 0.45) * amp
-	return CFrame.Angles(wave, 0, side * wave * 0.35)
+	return CFrame.Angles(0.12, side * 0.18, side * 0.22)
 end
 
 local function collectWings(character: Model): { WingMotors }
@@ -335,6 +349,7 @@ local function animateWings(
 	flap: number,
 	pitchInput: number,
 	roll: number,
+	pitch: number,
 	now: number,
 	dt: number
 )
@@ -346,10 +361,10 @@ local function animateWings(
 		local side = wing.side
 		local hinge = wing.hinge
 		if hinge then
-			writeMotor(hinge, wingTransform(side, mode, flap, pitchInput, roll, now), 12, dt)
+			writeMotor(hinge, wingTransform(side, mode, flap, pitchInput, roll, pitch, now), 12, dt)
 		end
 		for index, motor in wing.feathers do
-			writeMotor(motor, featherTransform(index, side, mode, flap, now), 12, dt)
+			writeMotor(motor, featherTransform(index, side, mode, flap, pitch, now), 12, dt)
 		end
 	end
 end
@@ -430,7 +445,7 @@ local function stepCharacter(player: Player, dt: number, now: number)
 	end
 	local state = resolve(player, character)
 	local motors = motorsFor(character)
-	animateWings(character, state.mode, state.flap, state.pitchInput, state.roll, now, dt)
+	animateWings(character, state.mode, state.flap, state.pitchInput, state.roll, state.pitch, now, dt)
 	if state.mode == "idle" then
 		if wasPosing[character] then
 			clearPose(motors)
