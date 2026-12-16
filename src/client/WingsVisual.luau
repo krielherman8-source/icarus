@@ -46,8 +46,15 @@ local function paint(wing: Model, alpha: number, bursting: boolean)
 	for _, desc in wing:GetDescendants() do
 		if desc:IsA("BasePart") then
 			local role = desc:GetAttribute("Role")
+			local base = desc:GetAttribute("BaseColor")
+			local dyed = if typeof(base) == "Color3" then base else nil
 			if role == "Feather" or role == "Wax" then
-				desc.Color = color
+				if dyed and not bursting then
+					local heat = math.clamp((alpha - 0.28) / 0.62, 0, 1)
+					desc.Color = dyed:Lerp(color, heat)
+				else
+					desc.Color = color
+				end
 				if bursting then
 					desc.Material = Enum.Material.Slate
 				elseif alpha > 0.72 then
@@ -55,9 +62,24 @@ local function paint(wing: Model, alpha: number, bursting: boolean)
 				else
 					desc.Material = Enum.Material.SmoothPlastic
 				end
-			elseif role == "Trim" and alpha > 0.4 then
-				desc.Color = Palette.gold:Lerp(HOT, (alpha - 0.4) / 0.6)
-				desc.Material = if alpha > 0.62 then Enum.Material.Neon else Enum.Material.Metal
+			elseif role == "Trim" and (alpha > 0.4 or dyed) then
+				if alpha > 0.4 then
+					local from = dyed or Palette.gold
+					desc.Color = from:Lerp(HOT, (alpha - 0.4) / 0.6)
+					desc.Material = if alpha > 0.62 then Enum.Material.Neon else Enum.Material.Metal
+				elseif dyed then
+					desc.Color = dyed
+					local stored = desc:GetAttribute("BaseMaterial")
+					if stored == "Neon" then
+						desc.Material = Enum.Material.Neon
+					elseif stored == "Wood" then
+						desc.Material = Enum.Material.Wood
+					elseif stored == "SmoothPlastic" then
+						desc.Material = Enum.Material.SmoothPlastic
+					elseif typeof(stored) == "string" then
+						desc.Material = Enum.Material.Metal
+					end
+				end
 			end
 		elseif desc:IsA("ParticleEmitter") then
 			if desc.Name == "Drip" then

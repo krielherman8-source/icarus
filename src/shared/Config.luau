@@ -209,6 +209,11 @@ Config.UpgradeOrder = { "LaunchPower", "Lift", "GlideEfficiency", "HeatResistanc
 -- Starter is free. The next pair is meant to fall out of one good glide or two short ones.
 Config.MaxWingTier = 5
 
+-- Blender wing meshes. False forces the old block wings. A failed bake does the same.
+Config.Wings = {
+	UseBlenderMeshes = true,
+}
+
 -- Dyes mix into the tier's feathers. Saved with the profile.
 Config.WingColors = {
 	{ Id = 0, Name = "Cream", Color = Color3.fromRGB(246, 236, 214) },

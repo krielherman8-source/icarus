@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CharacterUtil = require(script.Parent.CharacterUtil)
 local DataService = require(script.Parent.DataService)
+local WingMeshes = require(script.Parent.WingMeshes)
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Palette"))
 local UpgradeMath = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UpgradeMath"))
@@ -166,6 +167,15 @@ local function colorFor(player: Player): number
 	return UpgradeMath.clampColor(profile.data.wingColor)
 end
 
+local TIP: { [number]: { color: Color3, material: Enum.Material } } = {
+	[0] = { color = Palette.feather, material = Enum.Material.Wood },
+	[1] = { color = Palette.bronze, material = Enum.Material.Metal },
+	[2] = { color = Color3.fromRGB(52, 58, 70), material = Enum.Material.SmoothPlastic },
+	[3] = { color = Color3.fromRGB(255, 196, 60), material = Enum.Material.Neon },
+	[4] = { color = Palette.goldBright, material = Enum.Material.Metal },
+	[5] = { color = Color3.fromRGB(255, 236, 160), material = Enum.Material.Neon },
+}
+
 local function blankPart(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
 	local created = Instance.new("Part")
 	created.Name = name
@@ -183,7 +193,7 @@ local function blankPart(name: string, size: Vector3, color: Color3, material: E
 	return created
 end
 
-local function hinge(part0: BasePart, part1: BasePart, name: string, c0: CFrame)
+local function hinge(part0: BasePart, part1: BasePart, name: string, c0: CFrame): Motor6D
 	local motor = Instance.new("Motor6D")
 	motor.Name = name
 	motor.Part0 = part0
@@ -192,6 +202,7 @@ local function hinge(part0: BasePart, part1: BasePart, name: string, c0: CFrame)
 	motor.C1 = CFrame.identity
 	motor.Parent = part1
 	part1.CFrame = part0.CFrame * c0
+	return motor
 end
 
 local function emitter(
@@ -228,14 +239,24 @@ local function emitter(
 	return drip
 end
 
-local function addTrail(feather: BasePart, side: number, length: number, colorA: Color3, colorB: Color3)
+local function addTrail(
+	feather: BasePart,
+	side: number,
+	length: number,
+	colorA: Color3,
+	colorB: Color3,
+	along: number?,
+	leadZ: number?
+)
+	local span = along or 0.35
+	local z = leadZ or 0
 	local lead = Instance.new("Attachment")
 	lead.Name = "TrailLead"
-	lead.Position = Vector3.new(side * length * 0.35, 0.05, 0)
+	lead.Position = Vector3.new(side * length * span, 0.05, z)
 	lead.Parent = feather
 	local tail = Instance.new("Attachment")
 	tail.Name = "TrailTail"
-	tail.Position = Vector3.new(side * length * 0.35, -0.05, 0.15)
+	tail.Position = Vector3.new(side * length * span, -0.05, 0.15)
 	tail.Parent = feather
 	local trail = Instance.new("Trail")
 	trail.Name = "Ribbon"
@@ -309,103 +330,206 @@ function WingsService.regrow(character: Model)
 		light:SetAttribute("GlowBase", glowBase)
 		light.Parent = bone
 
-		local spar = blankPart("Spar", Vector3.new(spec.span, 0.16, 0.16), look.frame, Enum.Material.Metal)
-		spar:SetAttribute("Role", "Frame")
-		spar.Parent = model
-		hinge(bone, spar, "SparHinge", CFrame.new(side * spec.span * 0.48, 0.02, 0))
+		local meshSet = if Config.Wings.UseBlenderMeshes then WingMeshes.get(tier, side) else nil
+		if meshSet then
+			bone.Transparency = 1
+			model:SetAttribute("MeshWings", true)
+			local hand =
+				blankPart("Hand", Vector3.new(0.2, 0.2, 0.2), look.frame, Enum.Material.SmoothPlastic)
+			hand.Transparency = 1
+			hand:SetAttribute("Role", "Frame")
+			hand.Parent = model
+			hinge(bone, hand, "Feather1", CFrame.new(meshSet.wrist))
 
-		local trim =
-			blankPart("Trim", Vector3.new(spec.span * 0.92, 0.08, 0.22), look.trim, Enum.Material.Metal)
-		trim:SetAttribute("Role", "Trim")
-		trim.Parent = model
-		hinge(bone, trim, "TrimHinge", CFrame.new(side * spec.span * 0.46, 0.14, -0.02))
-
-		for index, feather in spec.feathers do
-			local shade = if index % 2 == 0 then shadeColor else featherColor
-			local panel = blankPart(
-				"Feather" .. tostring(index),
-				Vector3.new(feather.len, 0.1, feather.width),
-				shade,
-				Enum.Material.SmoothPlastic
-			)
-			panel:SetAttribute("Role", "Feather")
-			panel.Parent = model
-			local c0 = CFrame.new(side * (feather.len * 0.42 + 0.35), feather.y, feather.z)
-				* CFrame.Angles(math.rad(feather.pitch), 0, math.rad(side * feather.roll))
-			hinge(bone, panel, "Feather" .. tostring(index), c0)
-			if index == 1 then
-				emitter(
-					panel,
-					"Drip",
-					"rbxasset://textures/particles/sparkles_main.dds",
-					Palette.gold,
-					NumberRange.new(1, 3),
-					Vector3.new(0, -46, 0),
-					0.36
-				)
-				emitter(
-					panel,
-					"Smoke",
-					"rbxasset://textures/particles/smoke_main.dds",
-					Color3.fromRGB(90, 80, 74),
-					NumberRange.new(0.4, 1.4),
-					Vector3.new(0, 2, 0),
-					1.1
-				)
-				emitter(
-					panel,
-					"Ember",
-					"rbxasset://textures/particles/sparkles_main.dds",
-					Palette.heat,
-					NumberRange.new(2, 6),
-					Vector3.new(0, 1, 0),
-					0.28
-				)
-				addTrail(panel, side, feather.len, trailA, look.trailB)
-				local streak = Instance.new("ParticleEmitter")
-				streak.Name = "Streak"
-				streak.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-				streak.Rate = 0
-				streak.Lifetime = NumberRange.new(0.18, 0.35)
-				streak.Speed = NumberRange.new(0, 0.4)
-				streak.LightEmission = 0.85
-				streak.LockedToPart = true
-				streak.Size = NumberSequence.new(0.35, 0.05)
-				streak.Transparency = NumberSequence.new(0.2, 1)
-				streak.Color = ColorSequence.new(trailA, look.trailB)
-				streak.Parent = panel
+			local tip = TIP[tier] or TIP[0]
+			local function colorForKey(colorKey: string): Color3
+				if colorKey == "shade" then
+					return shadeColor
+				elseif colorKey == "frame" then
+					return look.frame
+				elseif colorKey == "wax" then
+					return Palette.cream
+				elseif colorKey == "tip" then
+					return if tier == 0 then look.trim else tip.color
+				end
+				return featherColor
 			end
-		end
+			local function materialForKey(colorKey: string): Enum.Material
+				if colorKey == "frame" then
+					return if tier == 0 then Enum.Material.Wood else Enum.Material.Metal
+				elseif colorKey == "tip" then
+					return tip.material
+				end
+				return Enum.Material.SmoothPlastic
+			end
 
-		if spec.gilded then
-			local tipLen = spec.feathers[1].len
-			local tip = blankPart("Tip", Vector3.new(0.7, 0.08, 0.42), look.trim, Enum.Material.Metal)
-			tip:SetAttribute("Role", "Trim")
-			tip.Parent = model
-			hinge(
-				bone,
-				tip,
-				"TipHinge",
-				CFrame.new(side * (tipLen * 0.82 + 0.4), spec.feathers[1].y, spec.feathers[1].z)
+			local waxPart: BasePart? = nil
+			local primaryPart: BasePart? = nil
+			local primarySize = Vector3.zero
+			for _, template in meshSet.templates do
+				local piece = template.piece
+				local panel = template.part:Clone()
+				local color = colorForKey(piece.colorKey)
+				local material = materialForKey(piece.colorKey)
+				panel.Color = color
+				panel.Material = material
+				panel:SetAttribute("BaseColor", color)
+				panel:SetAttribute("BaseMaterial", material.Name)
+				panel.Parent = model
+				local parent = if piece.joint == "wrist" then hand else bone
+				local motor = hinge(parent, panel, "Mesh" .. piece.name, CFrame.identity)
+				motor.C1 = template.c1
+				panel.CFrame = parent.CFrame * motor.C0 * motor.C1:Inverse()
+				if piece.name == "Wax" then
+					waxPart = panel
+				elseif piece.name == "Primaries" then
+					primaryPart = panel
+					primarySize = piece.size
+				end
+			end
+			local effectHost = waxPart or bone
+			emitter(
+				effectHost,
+				"Drip",
+				"rbxasset://textures/particles/sparkles_main.dds",
+				Palette.gold,
+				NumberRange.new(1, 3),
+				Vector3.new(0, -46, 0),
+				0.36
 			)
-		end
+			emitter(
+				effectHost,
+				"Smoke",
+				"rbxasset://textures/particles/smoke_main.dds",
+				Color3.fromRGB(90, 80, 74),
+				NumberRange.new(0.4, 1.4),
+				Vector3.new(0, 2, 0),
+				1.1
+			)
+			emitter(
+				effectHost,
+				"Ember",
+				"rbxasset://textures/particles/sparkles_main.dds",
+				Palette.heat,
+				NumberRange.new(2, 6),
+				Vector3.new(0, 1, 0),
+				0.28
+			)
+			local streakHost = primaryPart or effectHost
+			local streakSpan = if primaryPart then primarySize.X else 1
+			addTrail(streakHost, side, streakSpan, trailA, look.trailB, 0.45, 0.15)
+			local streak = Instance.new("ParticleEmitter")
+			streak.Name = "Streak"
+			streak.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			streak.Rate = 0
+			streak.Lifetime = NumberRange.new(0.18, 0.35)
+			streak.Speed = NumberRange.new(0, 0.4)
+			streak.LightEmission = 0.85
+			streak.LockedToPart = true
+			streak.Size = NumberSequence.new(0.35, 0.05)
+			streak.Transparency = NumberSequence.new(0.2, 1)
+			streak.Color = ColorSequence.new(trailA, look.trailB)
+			streak.Parent = streakHost
+		else
+			local spar =
+				blankPart("Spar", Vector3.new(spec.span, 0.16, 0.16), look.frame, Enum.Material.Metal)
+			spar:SetAttribute("Role", "Frame")
+			spar.Parent = model
+			hinge(bone, spar, "SparHinge", CFrame.new(side * spec.span * 0.48, 0.02, 0))
 
-		for bead = 1, 3 do
-			local wax = blankPart(
-				"Wax" .. tostring(bead),
-				Vector3.new(0.28, 0.22, 0.28),
-				Palette.cream,
-				Enum.Material.SmoothPlastic
-			)
-			wax.Shape = Enum.PartType.Ball
-			wax:SetAttribute("Role", "Wax")
-			wax.Parent = model
-			hinge(
-				bone,
-				wax,
-				"Wax" .. tostring(bead),
-				CFrame.new(side * (0.8 + bead * spec.span * 0.22), -0.12, 0.08)
-			)
+			local trim =
+				blankPart("Trim", Vector3.new(spec.span * 0.92, 0.08, 0.22), look.trim, Enum.Material.Metal)
+			trim:SetAttribute("Role", "Trim")
+			trim.Parent = model
+			hinge(bone, trim, "TrimHinge", CFrame.new(side * spec.span * 0.46, 0.14, -0.02))
+
+			for index, feather in spec.feathers do
+				local shade = if index % 2 == 0 then shadeColor else featherColor
+				local panel = blankPart(
+					"Feather" .. tostring(index),
+					Vector3.new(feather.len, 0.1, feather.width),
+					shade,
+					Enum.Material.SmoothPlastic
+				)
+				panel:SetAttribute("Role", "Feather")
+				panel.Parent = model
+				local c0 = CFrame.new(side * (feather.len * 0.42 + 0.35), feather.y, feather.z)
+					* CFrame.Angles(math.rad(feather.pitch), 0, math.rad(side * feather.roll))
+				hinge(bone, panel, "Feather" .. tostring(index), c0)
+				if index == 1 then
+					emitter(
+						panel,
+						"Drip",
+						"rbxasset://textures/particles/sparkles_main.dds",
+						Palette.gold,
+						NumberRange.new(1, 3),
+						Vector3.new(0, -46, 0),
+						0.36
+					)
+					emitter(
+						panel,
+						"Smoke",
+						"rbxasset://textures/particles/smoke_main.dds",
+						Color3.fromRGB(90, 80, 74),
+						NumberRange.new(0.4, 1.4),
+						Vector3.new(0, 2, 0),
+						1.1
+					)
+					emitter(
+						panel,
+						"Ember",
+						"rbxasset://textures/particles/sparkles_main.dds",
+						Palette.heat,
+						NumberRange.new(2, 6),
+						Vector3.new(0, 1, 0),
+						0.28
+					)
+					addTrail(panel, side, feather.len, trailA, look.trailB)
+					local streak = Instance.new("ParticleEmitter")
+					streak.Name = "Streak"
+					streak.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+					streak.Rate = 0
+					streak.Lifetime = NumberRange.new(0.18, 0.35)
+					streak.Speed = NumberRange.new(0, 0.4)
+					streak.LightEmission = 0.85
+					streak.LockedToPart = true
+					streak.Size = NumberSequence.new(0.35, 0.05)
+					streak.Transparency = NumberSequence.new(0.2, 1)
+					streak.Color = ColorSequence.new(trailA, look.trailB)
+					streak.Parent = panel
+				end
+			end
+
+			if spec.gilded then
+				local tipLen = spec.feathers[1].len
+				local tip = blankPart("Tip", Vector3.new(0.7, 0.08, 0.42), look.trim, Enum.Material.Metal)
+				tip:SetAttribute("Role", "Trim")
+				tip.Parent = model
+				hinge(
+					bone,
+					tip,
+					"TipHinge",
+					CFrame.new(side * (tipLen * 0.82 + 0.4), spec.feathers[1].y, spec.feathers[1].z)
+				)
+			end
+
+			for bead = 1, 3 do
+				local wax = blankPart(
+					"Wax" .. tostring(bead),
+					Vector3.new(0.28, 0.22, 0.28),
+					Palette.cream,
+					Enum.Material.SmoothPlastic
+				)
+				wax.Shape = Enum.PartType.Ball
+				wax:SetAttribute("Role", "Wax")
+				wax.Parent = model
+				hinge(
+					bone,
+					wax,
+					"Wax" .. tostring(bead),
+					CFrame.new(side * (0.8 + bead * spec.span * 0.22), -0.12, 0.08)
+				)
+			end
 		end
 
 		model.Parent = character
