@@ -33,12 +33,13 @@ local function forwardDistance(root: BasePart, originX: number): number
 	return math.max(0, root.Position.X - originX)
 end
 
+local footProbe = RaycastParams.new()
+footProbe.FilterType = Enum.RaycastFilterType.Exclude
+
 local function rayHitsFeet(rig: CharacterUtil.Rig): boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { rig.character }
+	footProbe.FilterDescendantsInstances = { rig.character }
 	local length = rig.humanoid.HipHeight + rig.root.Size.Y * 0.5 + 1.6
-	local hit = workspace:Raycast(rig.root.Position, Vector3.new(0, -length, 0), params)
+	local hit = workspace:Raycast(rig.root.Position, Vector3.new(0, -length, 0), footProbe)
 	if not hit then
 		return false
 	end
@@ -70,6 +71,7 @@ local function settle(player: Player, reason: string)
 	local rig = CharacterUtil.get(player)
 	if rig then
 		rig.root.Anchored = false
+		WingsService.setTrails(rig.character, false)
 		CharacterUtil.release(rig.humanoid)
 		if reason == "melt" then
 			WingsService.melt(rig.character)
@@ -125,6 +127,7 @@ function RunManager.begin(player: Player, originX: number)
 	player:SetAttribute("InRun", true)
 
 	if rig then
+		WingsService.setTrails(rig.character, true)
 		run.healthGuard = rig.humanoid.HealthChanged:Connect(function(health)
 			-- The fall after a melt should ruin the wings, not the pilot.
 			if runs[player] and health < rig.humanoid.MaxHealth and rig.humanoid.Health > 0 then
@@ -203,6 +206,8 @@ local function stepRun(player: Player, run: Run, dt: number)
 		return
 	end
 
+	-- Coins follow forward X only. Diving, banking, and the wingbeat are vertical
+	-- or lateral, so a freer flight line cannot mint extra meters.
 	local distance = forwardDistance(rig.root, run.originX)
 	local allowed = run.maxDistance + Config.AntiCheat.MaxStepSpeed * dt + Config.AntiCheat.Slack
 	if distance > allowed then

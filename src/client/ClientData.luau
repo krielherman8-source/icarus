@@ -10,6 +10,9 @@ export type Snapshot = {
 	coins: number,
 	bestDistance: number,
 	upgrades: UpgradeMath.UpgradeLevels,
+	ownedWing: number,
+	equippedWing: number,
+	wingColor: number,
 	sessionOnly: boolean,
 	ready: boolean,
 }
@@ -18,6 +21,9 @@ local current: Snapshot = {
 	coins = 0,
 	bestDistance = 0,
 	upgrades = UpgradeMath.blankLevels(),
+	ownedWing = 0,
+	equippedWing = 0,
+	wingColor = 0,
 	sessionOnly = false,
 	ready = false,
 }
@@ -55,6 +61,15 @@ function ClientData.apply(snapshot: any)
 	if typeof(snapshot.ready) == "boolean" then
 		current.ready = snapshot.ready
 	end
+	if typeof(snapshot.ownedWing) == "number" then
+		current.ownedWing = math.max(0, math.floor(snapshot.ownedWing))
+	end
+	if typeof(snapshot.equippedWing) == "number" then
+		current.equippedWing = math.max(0, math.floor(snapshot.equippedWing))
+	end
+	if typeof(snapshot.wingColor) == "number" then
+		current.wingColor = math.max(0, math.floor(snapshot.wingColor))
+	end
 	if typeof(snapshot.upgrades) == "table" then
 		local levels = UpgradeMath.blankLevels()
 		for id, value in snapshot.upgrades do
@@ -82,6 +97,9 @@ local function pullAttributes(player: Player)
 			GlideEfficiency = player:GetAttribute("Upgrade_GlideEfficiency"),
 			HeatResistance = player:GetAttribute("Upgrade_HeatResistance"),
 		},
+		ownedWing = player:GetAttribute("OwnedWing"),
+		equippedWing = player:GetAttribute("EquippedWing"),
+		wingColor = player:GetAttribute("WingColor"),
 	})
 end
 
@@ -96,6 +114,9 @@ function ClientData.start()
 		"Upgrade_Lift",
 		"Upgrade_GlideEfficiency",
 		"Upgrade_HeatResistance",
+		"OwnedWing",
+		"EquippedWing",
+		"WingColor",
 	}
 	for _, name in names do
 		player:GetAttributeChangedSignal(name):Connect(function()

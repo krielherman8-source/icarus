@@ -5,10 +5,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local GuiUtil = require(script.Parent.GuiUtil)
 local HUD = require(script.Parent.HUD)
+local PoseController = require(script.Parent.PoseController)
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local UpgradeMath = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UpgradeMath"))
 
 local CatapultController = {}
 
@@ -20,13 +23,29 @@ local charge = 0
 local lastSend = 0
 local chargeEvent: RemoteEvent
 local exitEvent: RemoteEvent
+local localHoldStart = 0
+
+local function currentPower(): number
+	local epoch = Players.LocalPlayer:GetAttribute("ChargeEpoch")
+	if typeof(epoch) == "number" then
+		return UpgradeMath.slingPower(Workspace:GetServerTimeNow() - epoch)
+	end
+	if localHoldStart > 0 then
+		return UpgradeMath.slingPower(os.clock() - localHoldStart)
+	end
+	return 0
+end
 
 local holdButton: TextButton
 local leaveButton: TextButton
 
 local function sendHeld(isHeld: boolean)
 	lastSend = os.clock()
-	chargeEvent:FireServer(isHeld)
+	if isHeld then
+		chargeEvent:FireServer(true)
+	else
+		chargeEvent:FireServer(false, currentPower())
+	end
 end
 
 local function setHeld(nextHeld: boolean)
@@ -37,6 +56,9 @@ local function setHeld(nextHeld: boolean)
 		return
 	end
 	held = nextHeld
+	if held then
+		localHoldStart = os.clock()
+	end
 	sendHeld(held)
 	if not held and charge < Config.Catapult.MinCharge then
 		charge = 0
@@ -50,6 +72,7 @@ local function exitSeat()
 	-- Do not send a charge release here: the server treats that as a launch.
 	held = false
 	charge = 0
+	localHoldStart = 0
 	exitEvent:FireServer()
 end
 
@@ -132,6 +155,7 @@ function CatapultController.start()
 		inSeat = seated
 		held = false
 		charge = 0
+		localHoldStart = 0
 		local showTouch = seated and UserInputService.TouchEnabled
 		holdButton.Visible = showTouch
 		leaveButton.Visible = seated
@@ -140,6 +164,7 @@ function CatapultController.start()
 			bind()
 		else
 			unbind()
+			PoseController.clearLocal("catapult")
 		end
 	end
 	player:GetAttributeChangedSignal("InCatapult"):Connect(refreshSeat)
@@ -166,17 +191,27 @@ function CatapultController.start()
 		end
 	end)
 
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(function(_dt)
 		if not inSeat then
 			return
 		end
 		if held then
-			charge = math.min(1, charge + dt / Config.Catapult.ChargeSeconds)
+			charge = currentPower()
 			if os.clock() - lastSend > 0.25 then
 				sendHeld(true)
 			end
 		end
 		HUD.setCharge(true, charge)
+		PoseController.setLocal({
+			mode = "catapult",
+			charge = charge,
+			pitch = 0,
+			roll = 0,
+			pitchInput = 0,
+			yawInput = 0,
+			flap = 0,
+			heat = 0,
+		})
 	end)
 end
 

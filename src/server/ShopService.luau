@@ -53,11 +53,71 @@ function ShopService.purchase(player: Player, rawId: any): { [string]: any }
 	}
 end
 
+function ShopService.purchaseWing(player: Player): { [string]: any }
+	local okBuy, err = DataService.buyNextWing(player)
+	if not okBuy then
+		return { ok = false, error = if typeof(err) == "string" then err else "Couldn't buy those wings" }
+	end
+	DataService.save(player)
+	return { ok = true, snapshot = DataService.snapshot(player) }
+end
+
+function ShopService.equipWing(player: Player, rawTier: any): { [string]: any }
+	if typeof(rawTier) ~= "number" then
+		return { ok = false, error = "Unknown wings" }
+	end
+	local okEquip, err = DataService.equipWing(player, rawTier)
+	if not okEquip then
+		return { ok = false, error = if typeof(err) == "string" then err else "Couldn't wear those" }
+	end
+	DataService.save(player)
+	return { ok = true, snapshot = DataService.snapshot(player) }
+end
+
+function ShopService.setWingColor(player: Player, rawIndex: any): { [string]: any }
+	if typeof(rawIndex) ~= "number" then
+		return { ok = false, error = "Unknown dye" }
+	end
+	local okColor, err = DataService.setWingColor(player, rawIndex)
+	if not okColor then
+		return { ok = false, error = if typeof(err) == "string" then err else "Couldn't dye those" }
+	end
+	DataService.save(player)
+	return { ok = true, snapshot = DataService.snapshot(player) }
+end
+
 function ShopService.start()
 	Remotes.func("Purchase").OnServerInvoke = function(player, rawId)
 		local ok, result = pcall(ShopService.purchase, player, rawId)
 		if not ok then
 			warn("[ICARUS] Purchase failed:", result)
+			return { ok = false, error = "The wingwright is busy" }
+		end
+		return result
+	end
+
+	Remotes.func("PurchaseWing").OnServerInvoke = function(player)
+		local ok, result = pcall(ShopService.purchaseWing, player)
+		if not ok then
+			warn("[ICARUS] Wing purchase failed:", result)
+			return { ok = false, error = "The wingwright is busy" }
+		end
+		return result
+	end
+
+	Remotes.func("EquipWing").OnServerInvoke = function(player, rawTier)
+		local ok, result = pcall(ShopService.equipWing, player, rawTier)
+		if not ok then
+			warn("[ICARUS] Equip failed:", result)
+			return { ok = false, error = "The wingwright is busy" }
+		end
+		return result
+	end
+
+	Remotes.func("SetWingColor").OnServerInvoke = function(player, rawIndex)
+		local ok, result = pcall(ShopService.setWingColor, player, rawIndex)
+		if not ok then
+			warn("[ICARUS] Dye failed:", result)
 			return { ok = false, error = "The wingwright is busy" }
 		end
 		return result

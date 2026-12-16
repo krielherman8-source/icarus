@@ -17,15 +17,34 @@ export type UpgradeLevels = {
 
 export type FlightParams = {
 	drag: number,
-	stallSpeed: number,
 	sinkDivisor: number,
 	climbMultiplier: number,
+	maxSpeed: number,
+}
+
+export type WingTierDef = {
+	Id: number,
+	Name: string,
+	Blurb: string,
+	Cost: number,
+	SpeedMultiplier: number,
+	MaxSpeedBonus: number,
+	DragMultiplier: number,
+	LiftBonus: number,
+	HeatBonus: number,
 }
 
 export type HeatParams = {
 	startAltitude: number,
 	maxHeat: number,
 	riseScale: number,
+}
+
+export type FlapTuning = {
+	cooldown: number,
+	lift: number,
+	pitch: number,
+	speedCost: number,
 }
 
 local function levelOf(levels: UpgradeLevels, id: UpgradeId): number
@@ -44,32 +63,105 @@ function UpgradeMath.cost(id: UpgradeId, currentLevel: number): number?
 	return math.floor(def.BaseCost * (def.CostGrowth ^ currentLevel) + 0.5)
 end
 
-function UpgradeMath.flightParams(levels: UpgradeLevels): FlightParams
-	local lift = levelOf(levels, "Lift")
+function UpgradeMath.slingPower(elapsed: number): number
+	local period = Config.Catapult.OscillateSeconds
+	if type(period) ~= "number" or period <= 0 then
+		return 1
+	end
+	local phase = (elapsed % period) / period
+	return 0.5 - 0.5 * math.cos(phase * math.pi * 2)
+end
+
+function UpgradeMath.clampWing(tier: number): number
+	if type(tier) ~= "number" or tier ~= tier then
+		return 0
+	end
+	return math.clamp(math.floor(tier), 0, Config.MaxWingTier)
+end
+
+function UpgradeMath.wingDef(tier: number): WingTierDef
+	local id = UpgradeMath.clampWing(tier)
+	for _, def in Config.WingTiers do
+		if def.Id == id then
+			return def
+		end
+	end
+	return Config.WingTiers[1]
+end
+
+function UpgradeMath.clampColor(index: number): number
+	local last = #Config.WingColors - 1
+	if type(index) ~= "number" or index ~= index then
+		return 0
+	end
+	return math.clamp(math.floor(index), 0, math.max(0, last))
+end
+
+function UpgradeMath.wingColor(index: number): Color3
+	local id = UpgradeMath.clampColor(index)
+	for _, entry in Config.WingColors do
+		if entry.Id == id then
+			return entry.Color
+		end
+	end
+	return Config.WingColors[1].Color
+end
+
+function UpgradeMath.wingSummary(tier: number): string
+	local def = UpgradeMath.wingDef(tier)
+	local top = math.floor(Config.Flight.MaxSpeed + def.MaxSpeedBonus + 0.5)
+	return string.format(
+		"Speed ×%.2f · top %d · drag ×%.2f · +%d lift · +%d heat",
+		def.SpeedMultiplier,
+		top,
+		def.DragMultiplier,
+		def.LiftBonus,
+		def.HeatBonus
+	)
+end
+
+function UpgradeMath.flightParams(levels: UpgradeLevels, wingTier: number?): FlightParams
+	local bonus = UpgradeMath.wingDef(if typeof(wingTier) == "number" then wingTier else 0)
+	local lift = levelOf(levels, "Lift") + bonus.LiftBonus
 	local glide = levelOf(levels, "GlideEfficiency")
 	local drag = math.max(
 		Config.Flight.MinDrag,
-		Config.Flight.BaseDrag * (Config.Flight.DragKeptPerGlideLevel ^ glide)
-	)
-	local stall = math.max(
-		Config.Flight.MinStallSpeed,
-		Config.Flight.BaseStallSpeed - Config.Flight.StallReductionPerLift * lift
+		Config.Flight.BaseDrag * (Config.Flight.DragKeptPerGlideLevel ^ glide) * bonus.DragMultiplier
 	)
 	return {
 		drag = drag,
-		stallSpeed = stall,
 		sinkDivisor = 1 + Config.Flight.SinkDivisorPerLift * lift,
 		climbMultiplier = 1 + Config.Flight.ClimbMultiplierPerLift * lift,
+		maxSpeed = Config.Flight.MaxSpeed + bonus.MaxSpeedBonus,
 	}
 end
 
-function UpgradeMath.heatParams(levels: UpgradeLevels): HeatParams
-	local level = levelOf(levels, "HeatResistance")
+function UpgradeMath.heatParams(levels: UpgradeLevels, wingTier: number?): HeatParams
+	local bonus = UpgradeMath.wingDef(if typeof(wingTier) == "number" then wingTier else 0)
+	local level = levelOf(levels, "HeatResistance") + bonus.HeatBonus
 	local def = Config.Upgrades.HeatResistance
 	return {
 		startAltitude = Config.Heat.StartAltitude + def.AltitudePerLevel * level,
 		maxHeat = Config.Heat.MaxHeat + def.MaxHeatPerLevel * level,
 		riseScale = 1 / (1 + def.RiseReduction * level),
+	}
+end
+
+-- A wingbeat adds climb and spends a little speed. It never adds forward speed,
+-- so coin distance stays the flight path the server already validates.
+function UpgradeMath.flapTuning(levels: UpgradeLevels, wingTier: number?): FlapTuning
+	local bonus = UpgradeMath.wingDef(if typeof(wingTier) == "number" then wingTier else 0)
+	local lift = levelOf(levels, "Lift") + bonus.LiftBonus
+	local glide = levelOf(levels, "GlideEfficiency")
+	local skill = (lift + glide) * 0.5
+	return {
+		cooldown = math.max(0.58, Config.Flight.FlapCooldown - Config.Flight.FlapCooldownPerLevel * skill),
+		lift = Config.Flight.FlapLift + Config.Flight.FlapLiftPerLevel * lift,
+		pitch = math.rad(Config.Flight.FlapPitchDegrees + Config.Flight.FlapPitchPerLevel * lift),
+		speedCost = math.max(
+			3,
+			Config.Flight.FlapSpeedCost * (1 - glide * Config.Flight.FlapSpeedCostRelief)
+		),
 	}
 end
 
@@ -85,12 +177,13 @@ function UpgradeMath.heatRate(heat: HeatParams, altitude: number): number
 	return -Config.Heat.CoolPerSecond * fraction
 end
 
-function UpgradeMath.launchSpeed(levels: UpgradeLevels, charge: number): number
+function UpgradeMath.launchSpeed(levels: UpgradeLevels, charge: number, wingTier: number?): number
+	local bonus = UpgradeMath.wingDef(if typeof(wingTier) == "number" then wingTier else 0)
 	local level = levelOf(levels, "LaunchPower")
 	local full = Config.Catapult.BaseSpeed + Config.Catapult.SpeedPerLevel * level
 	local shaped = Config.Catapult.MinSpeedFraction
 		+ (1 - Config.Catapult.MinSpeedFraction) * math.clamp(charge, 0, 1)
-	return full * shaped
+	return full * shaped * bonus.SpeedMultiplier
 end
 
 function UpgradeMath.launchPitch(charge: number): number

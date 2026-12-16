@@ -14,9 +14,10 @@ local EVENT_NAMES = {
 	"StatePush",
 	"ExitCatapult",
 	"Melted",
+	"HazardClear",
 }
 
-local FUNCTION_NAMES = { "Purchase", "GetState" }
+local FUNCTION_NAMES = { "Purchase", "PurchaseWing", "EquipWing", "SetWingColor", "GetState" }
 
 local folder: Folder? = nil
 

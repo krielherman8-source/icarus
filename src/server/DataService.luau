@@ -17,6 +17,9 @@ export type ProfileData = {
 	coins: number,
 	bestDistance: number,
 	upgrades: UpgradeMath.UpgradeLevels,
+	ownedWing: number,
+	equippedWing: number,
+	wingColor: number,
 }
 
 export type Profile = {
@@ -30,6 +33,9 @@ export type Snapshot = {
 	coins: number,
 	bestDistance: number,
 	upgrades: UpgradeMath.UpgradeLevels,
+	ownedWing: number,
+	equippedWing: number,
+	wingColor: number,
 	sessionOnly: boolean,
 	ready: boolean,
 }
@@ -48,6 +54,9 @@ local function blankData(): ProfileData
 		coins = 0,
 		bestDistance = 0,
 		upgrades = UpgradeMath.blankLevels(),
+		ownedWing = 0,
+		equippedWing = 0,
+		wingColor = 0,
 	}
 end
 
@@ -61,6 +70,9 @@ local function copyData(data: ProfileData): ProfileData
 		coins = data.coins,
 		bestDistance = data.bestDistance,
 		upgrades = upgrades,
+		ownedWing = data.ownedWing,
+		equippedWing = data.equippedWing,
+		wingColor = data.wingColor,
 	}
 end
 
@@ -85,6 +97,10 @@ local function reconcile(raw: any): ProfileData
 			data.upgrades[id] = finiteInt(savedUpgrades[id], 0, def.MaxLevel)
 		end
 	end
+	data.ownedWing = finiteInt(raw.ownedWing, 0, Config.MaxWingTier)
+	local equipped = finiteInt(raw.equippedWing, 0, Config.MaxWingTier)
+	data.equippedWing = math.min(equipped, data.ownedWing)
+	data.wingColor = UpgradeMath.clampColor(raw.wingColor)
 	return data
 end
 
@@ -125,6 +141,9 @@ local function publishAttributes(player: Player, profile: Profile)
 	for _, id in Config.UpgradeOrder do
 		player:SetAttribute("Upgrade_" .. id, profile.data.upgrades[id])
 	end
+	player:SetAttribute("OwnedWing", profile.data.ownedWing)
+	player:SetAttribute("EquippedWing", profile.data.equippedWing)
+	player:SetAttribute("WingColor", profile.data.wingColor)
 end
 
 local function emit(player: Player)
@@ -158,14 +177,21 @@ function DataService.snapshot(player: Player): Snapshot
 			coins = 0,
 			bestDistance = 0,
 			upgrades = empty.upgrades,
+			ownedWing = 0,
+			equippedWing = 0,
+			wingColor = 0,
 			sessionOnly = true,
 			ready = false,
 		}
 	end
+	local data = copyData(profile.data)
 	return {
 		coins = profile.data.coins,
 		bestDistance = profile.data.bestDistance,
-		upgrades = copyData(profile.data).upgrades,
+		upgrades = data.upgrades,
+		ownedWing = data.ownedWing,
+		equippedWing = data.equippedWing,
+		wingColor = data.wingColor,
 		sessionOnly = profile.sessionOnly,
 		ready = profile.ready,
 	}
@@ -300,6 +326,12 @@ local function loadAsync(player: Player)
 		for _, id in Config.UpgradeOrder do
 			profile.data.upgrades[id] = math.max(profile.data.upgrades[id], fresh.upgrades[id])
 		end
+		profile.data.ownedWing = math.max(profile.data.ownedWing, fresh.ownedWing)
+		profile.data.equippedWing =
+			math.min(math.max(profile.data.equippedWing, fresh.equippedWing), profile.data.ownedWing)
+		if profile.data.wingColor == 0 then
+			profile.data.wingColor = fresh.wingColor
+		end
 		profile.ready = true
 		profile.sessionOnly = false
 		emit(player)
@@ -350,6 +382,56 @@ function DataService.trySpend(player: Player, amount: number): boolean
 	profile.dirty = true
 	emit(player)
 	return true
+end
+
+function DataService.buyNextWing(player: Player): (boolean, string?)
+	local profile = profiles[player]
+	if not profile or not profile.ready then
+		return false, "Still warming the wax"
+	end
+	local nextTier = profile.data.ownedWing + 1
+	if nextTier > Config.MaxWingTier then
+		return false, "Those are the last wings"
+	end
+	local def = UpgradeMath.wingDef(nextTier)
+	if def.Id ~= nextTier then
+		return false, "Those are the last wings"
+	end
+	if profile.data.coins < def.Cost then
+		return false, "Need " .. tostring(def.Cost) .. " coins"
+	end
+	profile.data.coins -= def.Cost
+	profile.data.ownedWing = nextTier
+	profile.data.equippedWing = nextTier
+	profile.dirty = true
+	emit(player)
+	return true, nil
+end
+
+function DataService.setWingColor(player: Player, index: number): (boolean, string?)
+	local profile = profiles[player]
+	if not profile or not profile.ready then
+		return false, "Still warming the wax"
+	end
+	profile.data.wingColor = UpgradeMath.clampColor(index)
+	profile.dirty = true
+	emit(player)
+	return true, nil
+end
+
+function DataService.equipWing(player: Player, tier: number): (boolean, string?)
+	local profile = profiles[player]
+	if not profile or not profile.ready then
+		return false, "Still warming the wax"
+	end
+	local clamped = UpgradeMath.clampWing(tier)
+	if clamped > profile.data.ownedWing then
+		return false, "Buy that pair first"
+	end
+	profile.data.equippedWing = clamped
+	profile.dirty = true
+	emit(player)
+	return true, nil
 end
 
 function DataService.addLevel(player: Player, id: UpgradeMath.UpgradeId): number?
