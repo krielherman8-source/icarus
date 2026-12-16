@@ -317,6 +317,12 @@ local function watchCharacter(character: Model)
 	end
 	character.ChildAdded:Connect(dirty)
 	character.ChildRemoved:Connect(dirty)
+	-- Wing joints can replicate after their wing Model; rescan when one arrives so the fold/flap pose applies.
+	character.DescendantAdded:Connect(function(desc)
+		if desc:IsA("Motor6D") then
+			dirty()
+		end
+	end)
 end
 
 local function motorsFor(character: Model): MotorMap

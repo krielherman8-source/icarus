@@ -176,6 +176,16 @@ local TIP: { [number]: { color: Color3, material: Enum.Material } } = {
 	[5] = { color = Color3.fromRGB(255, 236, 160), material = Enum.Material.Neon },
 }
 
+-- Back harness colour per tier (Blender "Harness" piece, colorKey "strap").
+local STRAP: { [number]: Color3 } = {
+	[0] = Color3.fromRGB(104, 72, 44),
+	[1] = Color3.fromRGB(92, 58, 36),
+	[2] = Color3.fromRGB(60, 66, 78),
+	[3] = Color3.fromRGB(110, 34, 24),
+	[4] = Color3.fromRGB(120, 82, 30),
+	[5] = Color3.fromRGB(235, 225, 205),
+}
+
 local function blankPart(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
 	local created = Instance.new("Part")
 	created.Name = name
@@ -313,12 +323,10 @@ function WingsService.regrow(character: Model)
 		local bone = blankPart("Bone", Vector3.new(0.55, 0.55, 0.7), look.frame, Enum.Material.Metal)
 		bone:SetAttribute("Role", "Frame")
 		bone.Parent = model
-		hinge(
-			torso,
-			bone,
-			"WingHinge",
-			CFrame.new(side * 1.05, 0.42, 0.15) * CFrame.Angles(0, 0, math.rad(side * 8))
-		)
+		-- Blender wings root on the upper back (shoulder blades); the old part wings keep their shoulder hinge.
+		local meshSet = if Config.Wings.UseBlenderMeshes then WingMeshes.get(tier, side) else nil
+		local hingeAt = if meshSet then CFrame.new(meshSet.hinge) else CFrame.new(side * 1.05, 0.42, 0.15)
+		hinge(torso, bone, "WingHinge", hingeAt * CFrame.Angles(0, 0, math.rad(side * 8)))
 
 		local light = Instance.new("PointLight")
 		light.Name = "HeatLight"
@@ -330,7 +338,6 @@ function WingsService.regrow(character: Model)
 		light:SetAttribute("GlowBase", glowBase)
 		light.Parent = bone
 
-		local meshSet = if Config.Wings.UseBlenderMeshes then WingMeshes.get(tier, side) else nil
 		if meshSet then
 			bone.Transparency = 1
 			model:SetAttribute("MeshWings", true)
@@ -343,7 +350,9 @@ function WingsService.regrow(character: Model)
 
 			local tip = TIP[tier] or TIP[0]
 			local function colorForKey(colorKey: string): Color3
-				if colorKey == "shade" then
+				if colorKey == "strap" then
+					return STRAP[tier] or STRAP[0]
+				elseif colorKey == "shade" then
 					return shadeColor
 				elseif colorKey == "frame" then
 					return look.frame
@@ -355,7 +364,9 @@ function WingsService.regrow(character: Model)
 				return featherColor
 			end
 			local function materialForKey(colorKey: string): Enum.Material
-				if colorKey == "frame" then
+				if colorKey == "strap" then
+					return Enum.Material.Leather
+				elseif colorKey == "frame" then
 					return if tier == 0 then Enum.Material.Wood else Enum.Material.Metal
 				elseif colorKey == "tip" then
 					return tip.material
@@ -376,7 +387,10 @@ function WingsService.regrow(character: Model)
 				panel:SetAttribute("BaseColor", color)
 				panel:SetAttribute("BaseMaterial", material.Name)
 				panel.Parent = model
-				local parent = if piece.joint == "wrist" then hand else bone
+				local parent: BasePart = if piece.joint == "wrist"
+					then hand
+					elseif piece.joint == "torso" then torso
+					else bone
 				local motor = hinge(parent, panel, "Mesh" .. piece.name, CFrame.identity)
 				motor.C1 = template.c1
 				panel.CFrame = parent.CFrame * motor.C0 * motor.C1:Inverse()

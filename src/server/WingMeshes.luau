@@ -10,9 +10,16 @@
 -- WingMeshes.source = WingMeshes.sources.serverStorage (or .bake) and leave WingsService alone.
 -- Uploaded layout (both sides, already mirrored):
 --   ServerStorage.WingTemplates.T0.Wrist  (Vector3, right wing; mirrored when L has no Wrist)
+--   ServerStorage.WingTemplates.T0.Hinge  (optional Vector3, right wing; default DEFAULT_HINGE)
 --   ServerStorage.WingTemplates.T0.R and .L  — MeshParts named Frame, Wax, Coverts, Feathers,
---   Primaries, PrimaryCoverts, PrimaryTrim. Attributes: Role, ColorKey, Joint ("shoulder"|"wrist"),
+--   Primaries, PrimaryCoverts, PrimaryTrim, Harness. Attributes: Role, ColorKey, Joint ("shoulder"|"wrist"|"torso"),
 --   Centre (Vector3, bbox centre in that side's pivot space) or C1 (CFrame, used as-is).
+--
+-- v2 data (Blender wings v2): vertices are stored CENTRED on each piece's bbox centre and 'centre' says where that
+-- centre sits in the joint space, so C1 = CFrame.new(-centre) is right whether or not Roblox recentres the mesh.
+-- (v1 stored pivot-relative vertices AND used C1 = -centre; Roblox keeps EditableMesh vertices in part space, so the
+-- offset was applied twice and every piece slid away from the shoulder by its own centre.)
+-- Pieces with joint "torso" (the Harness) attach to the torso; 'hinge' is where the WingHinge sits on the torso.
 --
 -- The bake path builds an EditableMesh per piece, bakes it with CreateDataModelContentAsync,
 -- and caches the MeshPart. get() returns nil on any failure so WingsService uses the old part wings.
@@ -26,7 +33,7 @@ export type Piece = {
 	name: string,
 	role: string,
 	colorKey: string,
-	joint: string, -- "shoulder" (attach to Bone) or "wrist" (attach to the Hand part)
+	joint: string, -- "shoulder" (attach to Bone), "wrist" (attach to the Hand part) or "torso" (attach to the torso)
 	offset: number,
 	nv: number,
 	nt: number,
@@ -38,6 +45,7 @@ export type Piece = {
 export type TierData = {
 	key: string,
 	tier: number,
+	hinge: Vector3?, -- WingHinge position on the torso (right wing); DEFAULT_HINGE when absent
 	wrist: Vector3,
 	pieces: { Piece },
 	data: string,
@@ -50,11 +58,15 @@ export type Template = {
 }
 
 export type Set = {
+	hinge: Vector3, -- WingHinge C0 position on the torso, already mirrored for the side
 	wrist: Vector3, -- already mirrored for the side
 	templates: { Template },
 }
 
 export type TemplateSource = (tier: number, side: number) -> Set?
+
+-- Wing root on the upper back (shoulder blades), just behind the torso's back face. Matches HINGE in export_luau.py.
+WingMeshes.DEFAULT_HINGE = Vector3.new(0.45, 0.42, 0.55)
 
 -- Flip if the meshes show their dark side in Studio (winding convention check).
 WingMeshes.FLIP_WINDING = false
@@ -245,11 +257,13 @@ local function build(tier: number, side: number): Set?
 		part:SetAttribute("Role", piece.role)
 		part:SetAttribute("ColorKey", piece.colorKey)
 		local centre = Vector3.new(side * piece.centre.X, piece.centre.Y, piece.centre.Z)
-		-- MeshParts are centred on their bounding box; C1 moves the joint back to the pivot.
+		-- Vertices are centred on the bbox centre, so the part origin is the bbox centre; C1 puts the joint at the pivot.
 		table.insert(templates, { piece = piece, part = part, c1 = CFrame.new(-centre) })
 		task.wait() -- spread the work over frames
 	end
+	local hinge = data.hinge or WingMeshes.DEFAULT_HINGE
 	return {
+		hinge = Vector3.new(side * hinge.X, hinge.Y, hinge.Z),
 		wrist = Vector3.new(side * data.wrist.X, data.wrist.Y, data.wrist.Z),
 		templates = templates,
 	}
@@ -323,7 +337,9 @@ local function loadUploaded(tier: number, side: number): Set?
 	if #templates == 0 then
 		return nil
 	end
-	return { wrist = wrist, templates = templates }
+	local hingeAttr = tierFolder:GetAttribute("Hinge")
+	local hinge = if typeof(hingeAttr) == "Vector3" then hingeAttr else WingMeshes.DEFAULT_HINGE
+	return { hinge = Vector3.new(side * hinge.X, hinge.Y, hinge.Z), wrist = wrist, templates = templates }
 end
 
 local sources: { [string]: TemplateSource } = {}
